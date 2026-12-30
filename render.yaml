@@ -3,7 +3,7 @@ services:
     name: team-ludo-6-server
     runtime: node
     plan: free
-    buildCommand: npm install && npm run build:shared && npm run build:server
+    buildCommand: npm install --include=dev && npm run build:shared && npm run build:server
     startCommand: node server/dist/src/index.js
     healthCheckPath: /api/health
     envVars:
