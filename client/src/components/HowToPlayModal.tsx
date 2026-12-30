@@ -73,7 +73,7 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
             <div>
               <p className="text-sm font-bold text-white">Coin Entry Rules (Indian Thayam)</p>
               <p className="mt-0.5 text-slate-300">
-                Your <strong>first coin</strong> can enter only on <strong>1 (Thayam)</strong>. After you’ve entered once (even if captured back home later), rolling <strong>1 or 5</strong> lets you enter coins onto the board.
+                Roll <strong>1 (Thayam) or 5</strong> to bring any coin (including your first coin) onto the board! Captured coins also re-enter on <strong>1 or 5</strong>.
               </p>
             </div>
           </div>

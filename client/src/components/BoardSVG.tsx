@@ -415,6 +415,7 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
               const pal = COLORS[yard.color];
               const tMeta = TEAMS[yard.teamId];
               const isTurn = game.turnSeat === yard.seatIndex && game.phase !== 'finished';
+              const isRollingTurn = isTurn && game.phase === 'rolling';
               const shortName = seat?.player?.displayName
                 ? seat.player.displayName.length > 9
                   ? `${seat.player.displayName.slice(0, 8)}…`
@@ -428,14 +429,28 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
 
               return (
                 <g key={`classic-yard-${yard.seatIndex}`}>
+                  {isRollingTurn && (
+                    <rect
+                      x={padX - 4}
+                      y={padY - 4}
+                      width={padW + 8}
+                      height={padH + 8}
+                      rx={30}
+                      fill={pal.bright}
+                      fillOpacity="0.42"
+                      stroke={pal.bright}
+                      strokeWidth="9"
+                      className="svg-yard-blink"
+                    />
+                  )}
                   <rect
                     x={padX}
                     y={padY}
                     width={padW}
                     height={padH}
                     rx={26}
-                    fill={isTurn ? 'rgba(253, 224, 71, 0.14)' : 'rgba(255, 248, 232, 0.06)'}
-                    stroke={isTurn ? '#fde047' : 'rgba(214, 180, 108, 0.42)'}
+                    fill={isTurn ? `${pal.primary}22` : 'rgba(255, 248, 232, 0.06)'}
+                    stroke={isTurn ? pal.bright : 'rgba(214, 180, 108, 0.42)'}
                     strokeWidth={isTurn ? 3.5 : 2}
                     strokeDasharray={isTurn ? undefined : '8 6'}
                   />
@@ -470,15 +485,15 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
                   ))}
 
                   {/* Compact player nameplate pill */}
-                  <g transform={`translate(${yard.badgeAnchor.x}, ${yard.badgeAnchor.y})`}>
+                  <g transform={`translate(${yard.badgeAnchor.x}, ${yard.badgeAnchor.y})`} className={isRollingTurn ? 'svg-yard-blink' : undefined}>
                     <rect
                       x={-60}
                       y={-13}
                       width={120}
                       height={26}
                       rx={13}
-                      fill={isTurn ? '#fef08a' : '#121d2d'}
-                      stroke={isTurn ? '#92400e' : pal.bright}
+                      fill={isTurn ? pal.primary : '#121d2d'}
+                      stroke={isTurn ? '#ffffff' : pal.bright}
                       strokeWidth={isTurn ? 2.4 : 2}
                     />
                     <text
@@ -487,7 +502,7 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
                       textAnchor="middle"
                       fontSize="11.5"
                       fontWeight="800"
-                      fill={isTurn ? '#451a03' : '#fff7ed'}
+                      fill={isTurn ? pal.textOnPrimary : '#fff7ed'}
                       style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}
                     >
                       {tMeta.symbol} {yard.teamId}{yard.teamSlot} · {shortName}
@@ -516,19 +531,10 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
             {/* 52 Shared Track Cells in Old-Style Traditional Ink & Parchment Grid */}
             {board.sharedCells.map((cell) => {
               const half = cell.size / 2;
-              const startPal =
-                cell.startSeat !== undefined ? COLORS[seats[cell.startSeat]?.color ?? 'coral'] : null;
               const turnPal =
                 cell.turnInSeat !== undefined ? COLORS[seats[cell.turnInSeat]?.color ?? 'coral'] : null;
 
-              const fill =
-                cell.isStart && startPal
-                  ? startPal.tint
-                  : cell.isTurnIn && turnPal
-                    ? '#fef3c7'
-                    : cell.isStar
-                      ? '#fef3c7'
-                      : '#fffaf0';
+              const fill = cell.isTurnIn ? '#fef3c7' : '#fffaf0';
 
               return (
                 <g key={cell.id} transform={`translate(${cell.x}, ${cell.y})`}>
@@ -541,7 +547,7 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
                     stroke="#23170d"
                     strokeWidth="2.2"
                   />
-                  {/* Exact X mark on the 4 outer middle tip squares (matches uploaded photo!) */}
+                  {/* Exact X mark ONLY on the 4 outer middle tip squares (matches uploaded photo!) */}
                   {cell.isTurnIn && (
                     <g>
                       <CellCrossX size={cell.size} stroke="#23170d" strokeWidth={2} />
@@ -554,30 +560,6 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
                           strokeWidth="1"
                         />
                       )}
-                    </g>
-                  )}
-                  {/* Start safe house: colored X + star badge */}
-                  {cell.isStart && startPal && (
-                    <g>
-                      <CellCrossX size={cell.size} stroke={startPal.dark} strokeWidth={2.1} />
-                      <path
-                        d={classicStarPath(0, 0, cell.size * 0.25, cell.size * 0.11)}
-                        fill={startPal.primary}
-                        stroke="#23170d"
-                        strokeWidth="1"
-                      />
-                    </g>
-                  )}
-                  {/* Star safe house (+8 ahead): subtle X + gold star */}
-                  {cell.isStar && !cell.isStart && (
-                    <g>
-                      <CellCrossX size={cell.size} stroke="#92400e" strokeWidth={1.6} />
-                      <path
-                        d={classicStarPath(0, 0, cell.size * 0.27, cell.size * 0.12)}
-                        fill="url(#safeStarGrad)"
-                        stroke="#23170d"
-                        strokeWidth="1"
-                      />
                     </g>
                   )}
                 </g>
@@ -662,6 +644,7 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
               const pal = COLORS[yard.color];
               const tMeta = TEAMS[yard.teamId];
               const isTurn = game.turnSeat === yard.seatIndex && game.phase !== 'finished';
+              const isRollingTurn = isTurn && game.phase === 'rolling';
               const shortName = seat?.player?.displayName
                 ? seat.player.displayName.length > 9
                   ? `${seat.player.displayName.slice(0, 8)}…`
@@ -678,11 +661,13 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
                   {isTurn && (
                     <polygon
                       points={pointsToSvgAttr(yard.polygon)}
-                      fill="none"
-                      stroke="#fde047"
-                      strokeWidth="12"
+                      fill={isRollingTurn ? pal.bright : 'none'}
+                      fillOpacity={isRollingTurn ? 0.28 : 0}
+                      stroke={pal.bright}
+                      strokeWidth={isRollingTurn ? 16 : 12}
                       strokeLinejoin="round"
-                      opacity="0.72"
+                      className={isRollingTurn ? 'svg-yard-blink' : undefined}
+                      opacity={isRollingTurn ? 1 : 0.72}
                     />
                   )}
                   <polygon
@@ -713,15 +698,15 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
                       />
                     </g>
                   ))}
-                  <g transform={`translate(${yard.badgeAnchor.x}, ${yard.badgeAnchor.y})`}>
+                  <g transform={`translate(${yard.badgeAnchor.x}, ${yard.badgeAnchor.y})`} className={isRollingTurn ? 'svg-yard-blink' : undefined}>
                     <rect
                       x={-58}
                       y={-13}
                       width={116}
                       height={26}
                       rx={13}
-                      fill={isTurn ? '#fef08a' : '#121d2d'}
-                      stroke={isTurn ? '#92400e' : '#eab308'}
+                      fill={isTurn ? pal.primary : '#121d2d'}
+                      stroke={isTurn ? '#ffffff' : '#eab308'}
                       strokeWidth={isTurn ? 2.2 : 1.7}
                     />
                     <text
@@ -730,7 +715,7 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
                       textAnchor="middle"
                       fontSize="11"
                       fontWeight="800"
-                      fill={isTurn ? '#451a03' : '#fff7ed'}
+                      fill={isTurn ? pal.textOnPrimary : '#fff7ed'}
                       style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}
                     >
                       {tMeta.symbol} {yard.teamId}{yard.teamSlot} · {shortName}

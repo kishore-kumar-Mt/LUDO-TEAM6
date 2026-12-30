@@ -206,16 +206,29 @@ export function GamePage({
             const p = seat.player;
             const pal = COLORS[seat.color];
             const isTurn = game.turnSeat === seat.seatIndex;
+            const isRollingTurn = isTurn && game.phase === 'rolling';
             const finished = isSeatFinished(game, seat.seatIndex);
             const stats = game.seatStats[seat.seatIndex];
 
             return (
               <div
                 key={seat.seatIndex}
-                className={`overflow-hidden rounded-xl border transition ${
+                style={
                   isTurn
-                    ? 'border-amber-300 bg-amber-300/15 shadow-[0_0_16px_rgba(251,191,36,0.28)]'
-                    : 'border-white/12 bg-[#0d1c2e]/85'
+                    ? ({
+                        borderColor: pal.bright,
+                        '--blink-color': pal.bright,
+                        '--blink-glow': pal.bright,
+                        '--blink-bg': `${pal.primary}66`,
+                      } as React.CSSProperties)
+                    : undefined
+                }
+                className={`overflow-hidden rounded-xl border transition ${
+                  isRollingTurn
+                    ? 'player-roll-blink'
+                    : isTurn
+                      ? 'bg-white/10 shadow-[0_0_14px_rgba(255,255,255,0.16)]'
+                      : 'border-white/12 bg-[#0d1c2e]/85'
                 }`}
               >
                 <div className="flex items-center gap-2 px-2.5 py-1">
@@ -307,7 +320,7 @@ export function GamePage({
           <span className="text-center text-[11px] font-medium text-amber-100/85">
             {room.mode === '4p' ? (
               <>
-                1st coin: <strong>Thayam (1)</strong>, then <strong>1 or 5</strong> · Bonus:{' '}
+                Enter coins with <strong>1 (Thayam) or 5</strong> · Bonus:{' '}
                 <strong>1, 5, 6, 12</strong> &amp; capture · Capture 1 to enter inner path!
               </>
             ) : (

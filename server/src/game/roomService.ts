@@ -991,7 +991,7 @@ export class RoomService {
       this.pushSystemChat(
         room,
         room.mode === '4p'
-          ? `Indian Thayam started! Roll 2 Thayakattai dice (1–6, 12). First entry: 1 (Thayam), then 1 or 5. Bonus turn: 1, 5, 6, 12 & capture. Capture 1 opponent to unlock inner path! (Auto-rolls after ${GAME_TIMERS.TURN_SECONDS}s.)`
+          ? `Indian Thayam started! Roll 2 Thayakattai dice (1–6, 12). Enter coins with 1 (Thayam) or 5. Bonus turn: 1, 5, 6, 12 & capture. Capture 1 opponent to unlock inner path! (Auto-rolls after ${GAME_TIMERS.TURN_SECONDS}s.)`
           : `Match started! Dice faces: 1, 2, 3, 4, 5, 12 — roll 1 or 12 to leave home (auto-rolls after ${GAME_TIMERS.TURN_SECONDS}s).`,
       );
       this.persistNow(room);

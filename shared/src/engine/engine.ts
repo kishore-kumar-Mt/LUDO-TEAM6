@@ -139,7 +139,7 @@ export function createInitialGameState(mode: GameMode, now: number): GameState {
  * Pure legal move calculator:
  * - 4p (Indian Thayam):
  *   - 2× Thayakattai dice (0..3 each, 0+0=12 -> 1,2,3,4,5,6,12).
- *   - First coin entry requires Thayam (1); subsequent entries allow 1 or 5.
+ *   - Coin entry (including first coin) allows 1 (Thayam) or 5.
  *   - Strict classic inner path: must capture >= 1 opponent coin before entering home column;
  *     until then, coins continue looping along the outer shared path.
  *   - Bonus turn on 1, 5, 6, 12 or capture.

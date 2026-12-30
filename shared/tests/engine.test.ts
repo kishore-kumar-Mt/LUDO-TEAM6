@@ -32,17 +32,21 @@ describe('Board coordinates & invariants', () => {
     for (let s = 0; s < 4; s++) {
       expect(b.homeCells[s]).toHaveLength(5);
       const start = getSharedIndex(b, s, 0)!;
-      const star = (start + 8) % 52;
-      expect(b.safeSharedIndices.has(start)).toBe(true);
-      expect(b.safeSharedIndices.has(star)).toBe(true);
-      expect(b.sharedCells[star].isStar).toBe(true);
+      const oldStar = (start + 8) % 52;
+      // Indian Thayam cross board: side star/start squares are NOT safe; only the 4 outer-middle [X] turn-in squares are safe.
+      expect(b.safeSharedIndices.has(start)).toBe(false);
+      expect(b.safeSharedIndices.has(oldStar)).toBe(false);
+      expect(b.sharedCells[oldStar].isStar).toBe(false);
 
       const turnIn = getSharedIndex(b, s, 50)!;
       expect(b.sharedCells[turnIn].isTurnIn).toBe(true);
+      expect(b.safeSharedIndices.has(turnIn)).toBe(true);
       const pTurn = getTokenPoint(b, s, 0, 50);
       const pHome0 = getTokenPoint(b, s, 0, 51);
       expect(Math.hypot(pTurn.x - pHome0.x, pTurn.y - pHome0.y)).toBeCloseTo(b.cellSize, 1);
     }
+    expect(b.starIndices).toHaveLength(0);
+    expect(b.safeSharedIndices.size).toBe(4);
 
     // Opposite seats are teammates (A1=0 ↔ A2=2, B1=1 ↔ B2=3)
     expect(areTeammates('4p', 0, 2)).toBe(true);
@@ -136,28 +140,32 @@ describe('Indian Thayam (4P) & Team Ludo 6 (6P) rules engine', () => {
     }
   });
 
-  it('Indian Thayam (4p): first entry requires 1 (Thayam), then 1 or 5 even after capture', () => {
+  it('Indian Thayam (4p): entry (including first coin) allows 1 (Thayam) or 5', () => {
     const state = createInitialGameState('4p', 1000);
-    // Before any coin has entered, ONLY 1 works (NOT 5, NOT 6, NOT 12)
-    for (const roll of [2, 3, 4, 5, 6, 12]) {
+    // 2, 3, 4, 6, 12 cannot enter home coins
+    for (const roll of [2, 3, 4, 6, 12]) {
       expect(computeLegalMoves(state, 0, roll)).toHaveLength(0);
     }
-    const firstMoves = computeLegalMoves(state, 0, 1);
-    expect(firstMoves).toHaveLength(4);
-    expect(firstMoves.every((m) => m.isExitHome && m.toProgress === 0)).toBe(true);
+    // BOTH 1 and 5 allow entering even on the very first turn!
+    const firstFive = computeLegalMoves(state, 0, 5);
+    expect(firstFive).toHaveLength(4);
+    expect(firstFive.every((m) => m.isExitHome && m.toProgress === 0)).toBe(true);
+    const firstOne = computeLegalMoves(state, 0, 1);
+    expect(firstOne).toHaveLength(4);
+    expect(firstOne.every((m) => m.isExitHome && m.toProgress === 0)).toBe(true);
 
-    // Enter first coin with 1 (also grants extra turn!)
-    const r1 = applyRoll(state, 1, 1100, { thayaDice: [0, 1] });
-    const m1 = applyMove(r1.state, 's0-t0', 1200);
-    expect(m1.state.thayaHasEntered?.[0]).toBe(true);
-    expect(m1.extraTurn).toBe(true);
-    expect(m1.state.turnSeat).toBe(0);
+    // Enter first coin with 5 (also grants extra turn!)
+    const r5 = applyRoll(state, 5, 1100, { thayaDice: [2, 3] });
+    const m5 = applyMove(r5.state, 's0-t0', 1200);
+    expect(m5.state.thayaHasEntered?.[0]).toBe(true);
+    expect(m5.extraTurn).toBe(true);
+    expect(m5.state.turnSeat).toBe(0);
 
-    // Even if that coin gets captured back to home, player can now re-enter on 1 OR 5!
-    m1.state.tokens[0].progress = -1;
-    expect(computeLegalMoves(m1.state, 0, 5)).toHaveLength(4);
-    expect(computeLegalMoves(m1.state, 0, 1)).toHaveLength(4);
-    expect(computeLegalMoves(m1.state, 0, 12)).toHaveLength(0);
+    // After capture back to home, player can still re-enter on 1 OR 5!
+    m5.state.tokens[0].progress = -1;
+    expect(computeLegalMoves(m5.state, 0, 5)).toHaveLength(4);
+    expect(computeLegalMoves(m5.state, 0, 1)).toHaveLength(4);
+    expect(computeLegalMoves(m5.state, 0, 12)).toHaveLength(0);
   });
 
   it('Indian Thayam (4p): bonus turns on 1, 5, 6, 12 and NO bonus on 2, 3, 4', () => {

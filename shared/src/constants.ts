@@ -30,8 +30,8 @@ export const THAYAM_CONFIG = {
   DIE_VALUES: [0, 1, 2, 3] as const,
   /** Combined sums: 0+0 = 12, else d1 + d2 -> 1, 2, 3, 4, 5, 6, 12 */
   VALID_TOTALS: [1, 2, 3, 4, 5, 6, 12] as const,
-  /** First coin ever entering must roll Thayam (1) */
-  FIRST_ENTRY_VALUES: [1] as const,
+  /** First coin entry allows 1 (Thayam) or 5 */
+  FIRST_ENTRY_VALUES: [1, 5] as const,
   /** Subsequent entries (including re-entering after capture) allow 1 or 5 */
   SUBSEQUENT_ENTRY_VALUES: [1, 5] as const,
   /** Bonus turn numbers in Indian Thayam (+ captures) */

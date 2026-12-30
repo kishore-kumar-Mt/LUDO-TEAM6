@@ -51,9 +51,11 @@ export function buildClassic4Board(): BoardDef {
   ];
 
   const startIndices = [1, 14, 27, 40];
-  const starIndices = startIndices.map((s) => (s + cfg.starOffsetAhead) % cfg.sharedLength); // [9, 22, 35, 48]
+  // Indian Thayam cross board: no side star safe squares; ONLY the 4 outer-middle [X] tip squares
+  // (turnInIndices) are safe on the shared path (plus inner home column & its inner [X] square).
+  const starIndices: number[] = [];
   const turnInIndices = startIndices.map((s) => (s + cfg.sharedEndProgress) % cfg.sharedLength); // [51, 12, 25, 38]
-  const safeSharedIndices = new Set<number>([...startIndices, ...starIndices]);
+  const safeSharedIndices = new Set<number>(turnInIndices);
   const arrowAngles = [270, 0, 90, 180];
 
   const sharedCells: BoardCell[] = trackCoords.map(([col, row], idx) => {
@@ -62,7 +64,7 @@ export function buildClassic4Board(): BoardDef {
     const turnInSeatIdx = turnInIndices.indexOf(idx);
     const isStart = startSeatIdx !== -1;
     const isTurnIn = turnInSeatIdx !== -1;
-    const isStar = starIndices.includes(idx);
+    const isStar = false;
 
     return {
       id: `s-${idx}`,
