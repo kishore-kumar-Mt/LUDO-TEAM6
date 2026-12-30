@@ -1,0 +1,30 @@
+{
+  "name": "team-ludo-6",
+  "version": "2.0.0",
+  "private": true,
+  "description": "TEAM LUDO 6 — Real-time multiplayer D12 Team Ludo monorepo (/client, /server, /shared).",
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "build:shared": "npm run build --workspace=@team-ludo-6/shared",
+    "build:server": "npm run build --workspace=@team-ludo-6/server",
+    "build:client": "npm run build --workspace=@team-ludo-6/client",
+    "build": "npm run build:shared && npm run build:server && npm run build:client",
+    "typecheck": "npm run typecheck --workspace=@team-ludo-6/shared && npm run typecheck --workspace=@team-ludo-6/server && npm run typecheck --workspace=@team-ludo-6/client",
+    "test": "vitest run",
+    "test:shared": "vitest run shared/tests",
+    "dev:server": "npm run dev --workspace=@team-ludo-6/server",
+    "dev:client": "npm run dev --workspace=@team-ludo-6/client",
+    "dev": "concurrently -k \"npm:dev:server\" \"npm:dev:client\"",
+    "start": "npm run start --workspace=@team-ludo-6/server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.2"
+  }
+}

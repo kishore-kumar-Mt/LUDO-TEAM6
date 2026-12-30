@@ -1,0 +1,15 @@
+node_modules
+data
+dist
+dist-server
+shared/dist
+server/dist
+client/dist
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+*.log
+.DS_Store
