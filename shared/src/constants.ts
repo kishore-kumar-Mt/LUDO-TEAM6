@@ -19,11 +19,28 @@ export const GAME_TIMERS = {
 export const DICE_CONFIG = {
   MIN: 1,
   MAX: 12,
-  /** Custom 6-face die: 1, 2, 3, 4, 5, and 12 (no 6, 7–11) */
+  /** Custom 6-face die for 6P mode: 1, 2, 3, 4, 5, and 12 (no 6, 7–11) */
   FACES: [1, 2, 3, 4, 5, 12] as const,
-  /** Exit home on 1 or 12 */
+  /** Exit home on 1 or 12 in 6P mode */
   EXIT_HOME_VALUES: [1, 12] as const,
 } as const;
+
+export const THAYAM_CONFIG = {
+  /** Each traditional Thayakattai die rolls 0, 1, 2, or 3 */
+  DIE_VALUES: [0, 1, 2, 3] as const,
+  /** Combined sums: 0+0 = 12, else d1 + d2 -> 1, 2, 3, 4, 5, 6, 12 */
+  VALID_TOTALS: [1, 2, 3, 4, 5, 6, 12] as const,
+  /** First coin ever entering must roll Thayam (1) */
+  FIRST_ENTRY_VALUES: [1] as const,
+  /** Subsequent entries (including re-entering after capture) allow 1 or 5 */
+  SUBSEQUENT_ENTRY_VALUES: [1, 5] as const,
+  /** Bonus turn numbers in Indian Thayam (+ captures) */
+  BONUS_TURN_VALUES: [1, 5, 6, 12] as const,
+} as const;
+
+export function resolveThayamTotal(d1: number, d2: number): number {
+  return d1 === 0 && d2 === 0 ? 12 : d1 + d2;
+}
 
 export const TOKENS_PER_PLAYER = 4;
 
@@ -49,8 +66,8 @@ export interface ModeConfig {
 export const MODE_CONFIGS: Record<GameMode, ModeConfig> = {
   '4p': {
     mode: '4p',
-    label: '4 Players · 2 Teams of 2',
-    shortLabel: '4P · 2v2',
+    label: 'Indian Thayam · 4 Players (2v2)',
+    shortLabel: 'Indian Thayam · 4P',
     numSeats: 4,
     numTeams: 2,
     tokensPerTeam: 8,

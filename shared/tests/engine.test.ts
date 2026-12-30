@@ -15,6 +15,8 @@ import {
   getTokenPoint,
   MODE_CONFIGS,
   pickAutoPlayMove,
+  resolveThayamTotal,
+  THAYAM_CONFIG,
 } from '../src/index.js';
 
 describe('Board coordinates & invariants', () => {
@@ -103,52 +105,101 @@ describe('Board coordinates & invariants', () => {
   });
 });
 
-describe('Custom 6-face (1, 2, 3, 4, 5, 12) Team Ludo rules engine', () => {
-  it('uses only faces 1, 2, 3, 4, 5, 12 and 20s auto-roll timer', () => {
+describe('Indian Thayam (4P) & Team Ludo 6 (6P) rules engine', () => {
+  it('uses authentic 2x Thayakattai dice for 4p (1,2,3,4,5,6,12 with 0+0=12) and custom 1-5,12 for 6p', () => {
+    expect([...THAYAM_CONFIG.VALID_TOTALS]).toEqual([1, 2, 3, 4, 5, 6, 12]);
+    expect(resolveThayamTotal(0, 1)).toBe(1);
+    expect(resolveThayamTotal(1, 1)).toBe(2);
+    expect(resolveThayamTotal(0, 2)).toBe(2);
+    expect(resolveThayamTotal(0, 3)).toBe(3);
+    expect(resolveThayamTotal(1, 2)).toBe(3);
+    expect(resolveThayamTotal(1, 3)).toBe(4);
+    expect(resolveThayamTotal(2, 2)).toBe(4);
+    expect(resolveThayamTotal(2, 3)).toBe(5);
+    expect(resolveThayamTotal(3, 3)).toBe(6);
+    expect(resolveThayamTotal(0, 0)).toBe(12);
+
     expect([...DICE_CONFIG.FACES]).toEqual([1, 2, 3, 4, 5, 12]);
     expect(GAME_TIMERS.TURN_SECONDS).toBe(20);
     expect(GAME_TIMERS.TURN_MS).toBe(20_000);
 
-    const state = createInitialGameState('4p', 1000);
+    const s4 = createInitialGameState('4p', 1000);
+    for (const invalid of [0, 7, 8, 9, 10, 11, 13]) {
+      expect(computeLegalMoves(s4, 0, invalid)).toHaveLength(0);
+      expect(() => applyRoll(s4, invalid, 1100)).toThrow();
+    }
+
+    const s6 = createInitialGameState('6p', 1000);
     for (const invalid of [0, 6, 7, 8, 9, 10, 11, 13]) {
-      expect(computeLegalMoves(state, 0, invalid)).toHaveLength(0);
-      expect(() => applyRoll(state, invalid, 1100)).toThrow();
+      expect(computeLegalMoves(s6, 0, invalid)).toHaveLength(0);
+      expect(() => applyRoll(s6, invalid, 1100)).toThrow();
     }
   });
 
-  it('allows leaving home ONLY on 1 or 12 and uses the whole roll', () => {
+  it('Indian Thayam (4p): first entry requires 1 (Thayam), then 1 or 5 even after capture', () => {
     const state = createInitialGameState('4p', 1000);
-    for (const roll of [2, 3, 4, 5]) {
+    // Before any coin has entered, ONLY 1 works (NOT 5, NOT 6, NOT 12)
+    for (const roll of [2, 3, 4, 5, 6, 12]) {
       expect(computeLegalMoves(state, 0, roll)).toHaveLength(0);
     }
-    for (const roll of [1, 12]) {
-      const moves = computeLegalMoves(state, 0, roll);
-      expect(moves).toHaveLength(4);
-      expect(moves.every((m) => m.isExitHome && m.toProgress === 0)).toBe(true);
+    const firstMoves = computeLegalMoves(state, 0, 1);
+    expect(firstMoves).toHaveLength(4);
+    expect(firstMoves.every((m) => m.isExitHome && m.toProgress === 0)).toBe(true);
+
+    // Enter first coin with 1 (also grants extra turn!)
+    const r1 = applyRoll(state, 1, 1100, { thayaDice: [0, 1] });
+    const m1 = applyMove(r1.state, 's0-t0', 1200);
+    expect(m1.state.thayaHasEntered?.[0]).toBe(true);
+    expect(m1.extraTurn).toBe(true);
+    expect(m1.state.turnSeat).toBe(0);
+
+    // Even if that coin gets captured back to home, player can now re-enter on 1 OR 5!
+    m1.state.tokens[0].progress = -1;
+    expect(computeLegalMoves(m1.state, 0, 5)).toHaveLength(4);
+    expect(computeLegalMoves(m1.state, 0, 1)).toHaveLength(4);
+    expect(computeLegalMoves(m1.state, 0, 12)).toHaveLength(0);
+  });
+
+  it('Indian Thayam (4p): bonus turns on 1, 5, 6, 12 and NO bonus on 2, 3, 4', () => {
+    for (const bonus of [1, 5, 6, 12]) {
+      const s = createInitialGameState('4p', 1000);
+      s.tokens[0].progress = 2;
+      s.tokens[1].progress = 4;
+      s.thayaHasEntered = [true, false, false, false];
+      const r = applyRoll(s, bonus, 1100);
+      const m = applyMove(r.state, 's0-t0', 1200);
+      expect(m.extraTurn).toBe(true);
+      expect(m.state.turnSeat).toBe(0);
+    }
+    for (const normal of [2, 3, 4]) {
+      const s = createInitialGameState('4p', 1000);
+      s.tokens[0].progress = 2;
+      s.tokens[1].progress = 4;
+      s.thayaHasEntered = [true, false, false, false];
+      const r = applyRoll(s, normal, 1100);
+      const m = applyMove(r.state, 's0-t0', 1200);
+      expect(m.extraTurn).toBe(false);
+      expect(m.state.turnSeat).toBe(1);
     }
   });
 
-  it('never grants extra turns on 1, 12, or finishing a token', () => {
-    for (const roll of [1, 12]) {
-      const state = createInitialGameState('4p', 1000);
-      state.tokens[0].progress = 2;
-      state.tokens[1].progress = 4;
-      const rolled = applyRoll(state, roll, 1100);
-      expect(rolled.state.phase).toBe('moving');
-      const moved = applyMove(rolled.state, 's0-t0', 1200);
-      expect(moved.extraTurn).toBe(false);
-      expect(moved.state.turnSeat).toBe(1);
-    }
-
-    // Finishing a token does NOT grant an extra turn
+  it('Indian Thayam (4p): strict inner path requires capturing at least 1 opponent coin', () => {
     const s = createInitialGameState('4p', 1000);
-    s.tokens[0].progress = 52;
-    s.tokens[1].progress = 5;
-    const r = applyRoll(s, 4, 1100);
-    const m = applyMove(r.state, 's0-t0', 1200);
-    expect(m.event.type).toBe('finish');
-    expect(m.extraTurn).toBe(false);
-    expect(m.state.turnSeat).toBe(1);
+    s.thayaHasEntered = [true, false, false, false];
+    s.tokens[0].progress = 49;
+
+    // 0 captures -> rolling 4 MUST wrap around outer path (49 + 4 = 53 % 51 = 2), NOT enter home column!
+    const wrapped = computeLegalMoves(s, 0, 4);
+    expect(wrapped).toHaveLength(1);
+    expect(wrapped[0].toProgress).toBe(2);
+    expect(wrapped[0].isOuterWrap).toBe(true);
+
+    // Once player captures >= 1 opponent -> enters private home column (49 + 4 = 53)!
+    s.seatStats[0].captures = 1;
+    const inner = computeLegalMoves(s, 0, 4);
+    expect(inner).toHaveLength(1);
+    expect(inner[0].toProgress).toBe(53);
+    expect(inner[0].isOuterWrap).toBeUndefined();
   });
 
   it('auto-moves single legal move and passes when 0 legal moves', () => {
@@ -161,19 +212,21 @@ describe('Custom 6-face (1, 2, 3, 4, 5, 12) Team Ludo rules engine', () => {
     expect(afterPass.phase).toBe('rolling');
     expect(afterPass.turnSeat).toBe(1);
 
-    // Exactly 1 token out -> rolling 5 gives exactly 1 legal move (auto_moving)
+    // Exactly 1 token out -> rolling 3 (non-bonus) gives exactly 1 legal move (auto_moving)
     s.tokens[0].progress = 5;
-    const rAuto = applyRoll(s, 5, 1100);
+    const rAuto = applyRoll(s, 3, 1100);
     expect(rAuto.needsAutoMove).toBe(true);
     expect(rAuto.autoMoveTokenId).toBe('s0-t0');
     expect(rAuto.state.phase).toBe('auto_moving');
     const moved = applyMove(rAuto.state, rAuto.autoMoveTokenId!, 1800);
-    expect(moved.state.tokens[0].progress).toBe(10);
+    expect(moved.state.tokens[0].progress).toBe(8);
     expect(moved.state.turnSeat).toBe(1);
   });
 
   it('requires exact roll to reach finish (56 for 4p, 82 for 6p)', () => {
     const s4 = createInitialGameState('4p', 1000);
+    s4.thayaHasEntered = [true, false, false, false];
+    s4.seatStats[0].captures = 1; // inner path unlocked
     s4.tokens[0].progress = 53;
     expect(computeLegalMoves(s4, 0, 4)).toHaveLength(0);
     expect(computeLegalMoves(s4, 0, 3)).toHaveLength(1);
@@ -279,6 +332,8 @@ describe('Custom 6-face (1, 2, 3, 4, 5, 12) Team Ludo rules engine', () => {
 
     // Seat 2 finishes final 8th token for Team A -> immediate victory!
     s.turnSeat = 2;
+    s.thayaHasEntered = [true, true, true, true];
+    s.seatStats[2].captures = 1; // inner path unlocked
     const r = applyRoll(s, 4, 1100);
     const m = applyMove(r.state, seat2Tokens[3].id, 1200);
     expect(m.gameWon).toBe(true);
@@ -288,20 +343,29 @@ describe('Custom 6-face (1, 2, 3, 4, 5, 12) Team Ludo rules engine', () => {
     expect(m.state.standings[0].finishedTokens).toBe(8);
   });
 
-  it('simulates full deterministic 4P and 6P D12 games to victory with auto-play', () => {
+  it('simulates full deterministic 4P Indian Thayam and 6P Team Ludo 6 games to victory with auto-play', () => {
     for (const mode of ['4p', '6p'] as const) {
       let state = createInitialGameState(mode, 0);
       let seed = mode === '4p' ? 123 : 9876;
-      const rollDie = () => {
+      const nextRand = () => {
         seed = (seed * 1664525 + 1013904223) >>> 0;
-        return DICE_CONFIG.FACES[seed % DICE_CONFIG.FACES.length];
+        return seed;
+      };
+      const rollDie = (): { value: number; thayaDice: [number, number] | null } => {
+        if (mode === '4p') {
+          const d1 = THAYAM_CONFIG.DIE_VALUES[(nextRand() >>> 16) % 4];
+          const d2 = THAYAM_CONFIG.DIE_VALUES[(nextRand() >>> 16) % 4];
+          return { value: resolveThayamTotal(d1, d2), thayaDice: [d1, d2] };
+        }
+        return { value: DICE_CONFIG.FACES[(nextRand() >>> 16) % DICE_CONFIG.FACES.length], thayaDice: null };
       };
 
       let guard = 0;
-      while (state.phase !== 'finished' && guard < 10_000) {
+      while (state.phase !== 'finished' && guard < 25_000) {
         guard++;
         if (state.phase === 'rolling') {
-          state = applyRoll(state, rollDie(), guard * 10).state;
+          const r = rollDie();
+          state = applyRoll(state, r.value, guard * 10, { thayaDice: r.thayaDice }).state;
         } else if (state.phase === 'moving' || state.phase === 'auto_moving') {
           const mv = pickAutoPlayMove(state);
           state = applyMove(state, mv.tokenId, guard * 10 + 5).state;

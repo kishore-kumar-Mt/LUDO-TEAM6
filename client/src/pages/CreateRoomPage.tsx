@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Plus, Users } from 'lucide-react';
-import { type GameMode, MODE_CONFIGS } from '@team-ludo-6/shared';
+import { type GameMode } from '@team-ludo-6/shared';
 import { restApi } from '../lib/api';
 import { useGameStore } from '../store/useGameStore';
 
@@ -73,7 +73,6 @@ export function CreateRoomPage() {
           </span>
           <div className="grid gap-3 sm:grid-cols-2">
             {(['4p', '6p'] as const).map((m) => {
-              const cfg = MODE_CONFIGS[m];
               const active = mode === m;
               return (
                 <button
@@ -87,12 +86,18 @@ export function CreateRoomPage() {
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-display text-lg font-bold text-white">{m.toUpperCase()}</span>
+                    <span className="font-display text-lg font-bold text-white">
+                      {m === '4p' ? 'Indian Thayam' : 'Team Ludo 6'}
+                    </span>
                     <Users className={`h-4 w-4 ${active ? 'text-amber-300' : 'text-slate-400'}`} />
                   </div>
-                  <p className="mt-1 text-xs font-bold text-indigo-100">{cfg.numTeams} Teams of 2</p>
+                  <p className="mt-1 text-xs font-bold text-indigo-100">
+                    {m === '4p' ? '4P · 2v2 · Traditional Cross Board' : '6P · 2v2v2 · Hexagonal Board'}
+                  </p>
                   <p className="mt-0.5 text-[11px] text-slate-300">
-                    {cfg.sharedLength} shared squares · {cfg.numSeats * 4} tokens
+                    {m === '4p'
+                      ? '2× Thayakattai dice (1–6, 12) · Capture to enter inner path'
+                      : 'Custom die (1–5, 12) · 78 shared squares'}
                   </p>
                 </button>
               );

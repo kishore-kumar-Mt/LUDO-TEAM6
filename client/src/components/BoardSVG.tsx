@@ -61,7 +61,7 @@ function pawnBodyPath(s: number): string {
   ].join(' ');
 }
 
-/** Classic royal crown icon for center finish medallion */
+/** Classic royal crown icon for 6P center finish medallion */
 function crownPath(r: number): string {
   return [
     `M ${(-r * 0.72).toFixed(2)} ${(r * 0.44).toFixed(2)}`,
@@ -75,8 +75,20 @@ function crownPath(r: number): string {
   ].join(' ');
 }
 
+/** Traditional crossed X mark inside a cell centered at (0,0) */
+function CellCrossX({ size, stroke = '#23170d', strokeWidth = 2 }: { size: number; stroke?: string; strokeWidth?: number }) {
+  const h = size / 2;
+  return (
+    <g pointerEvents="none">
+      <line x1={-h} y1={-h} x2={h} y2={h} stroke={stroke} strokeWidth={strokeWidth} />
+      <line x1={h} y1={-h} x2={-h} y2={h} stroke={stroke} strokeWidth={strokeWidth} />
+    </g>
+  );
+}
+
 export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }: BoardSVGProps) {
   const board = useMemo(() => getBoard(game.mode), [game.mode]);
+  const isClassicCross = game.mode === '4p';
   const lastSeqRef = useRef<number>(game.lastEvent?.seq ?? 0);
   const [animMap, setAnimMap] = useState<Record<string, AnimToken>>({});
   const [bursts, setBursts] = useState<BurstEffect[]>([]);
@@ -90,7 +102,7 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
     };
   }, []);
 
-  // Animate square-by-square pawn hopping + capture shockwaves
+  // Slow, clearly readable square-by-square pawn hopping + capture shockwaves
   useEffect(() => {
     const ev = game.lastEvent;
     if (!ev || ev.seq === lastSeqRef.current) return;
@@ -110,7 +122,7 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
       const tokenIdx = Number(tokenId.split('-t')[1] ?? 0);
       const pts = getStepPoints(board, ev.seatIndex, tokenIdx, ev.fromProgress, ev.toProgress);
       if (pts.length > 0) {
-        const stepMs = pts.length <= 2 ? 150 : Math.max(68, Math.min(115, 620 / pts.length));
+        const stepMs = pts.length <= 2 ? 320 : pts.length <= 5 ? 270 : 220;
         setAnimMap((prev) => ({ ...prev, [tokenId]: { tokenId, points: pts, stepIndex: 0 } }));
 
         pts.forEach((_, idx) => {
@@ -132,7 +144,7 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
               delete next[tokenId];
               return next;
             });
-          }, pts.length * stepMs + 85),
+          }, pts.length * stepMs + 140),
         );
       }
 
@@ -144,7 +156,7 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
           { id: bid, x: land.x, y: land.y, color: COLORS[seats[ev.seatIndex].color].bright },
         ]);
         timersRef.current.push(
-          window.setTimeout(() => setBursts((prev) => prev.filter((b) => b.id !== bid)), 640),
+          window.setTimeout(() => setBursts((prev) => prev.filter((b) => b.id !== bid)), 700),
         );
       }
       if (ev.type === 'finish' || ev.type === 'victory') {
@@ -152,7 +164,7 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
         const fid = `fin-${ev.seq}`;
         setBursts((prev) => [...prev, { id: fid, x: land.x, y: land.y, color: '#fde047' }]);
         timersRef.current.push(
-          window.setTimeout(() => setBursts((prev) => prev.filter((b) => b.id !== fid)), 660),
+          window.setTimeout(() => setBursts((prev) => prev.filter((b) => b.id !== fid)), 720),
         );
       }
     }
@@ -181,7 +193,6 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
     };
   }, [hoveredTokenId, legalMap, board]);
 
-  // Smart horizontal-biased stack offsets so upright 3D pawn heads remain distinct & tappable
   const stackedPositions = useMemo(() => {
     const groups = new Map<string, typeof game.tokens>();
     for (const t of game.tokens) {
@@ -217,40 +228,42 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
     return pos;
   }, [game.tokens, animMap, board]);
 
-  // Compute render position for every token so we can depth-sort by Y for natural 3D overlap
   const positionedTokens = useMemo(() => {
-    return game.tokens.map((t) => {
-      const anim = animMap[t.id];
-      let pt: Point;
-      let scale = 1;
-      let hopY = 0;
+    return game.tokens
+      .map((t) => {
+        const anim = animMap[t.id];
+        let pt: Point;
+        let scale = 1;
+        let hopY = 0;
 
-      if (anim) {
-        pt = anim.points[anim.stepIndex] ?? getTokenPoint(board, t.seatIndex, t.tokenIndex, t.progress);
-        hopY = anim.stepIndex % 2 === 0 ? -9 : -3;
-        scale = 1.15;
-      } else if (t.progress < 0 || t.progress === board.finishProgress) {
-        pt = getTokenPoint(board, t.seatIndex, t.tokenIndex, t.progress);
-        scale = t.progress === board.finishProgress ? 0.62 : 1.06;
-      } else {
-        const sp = stackedPositions.get(t.id);
-        pt = sp ? { x: sp.x, y: sp.y } : getTokenPoint(board, t.seatIndex, t.tokenIndex, t.progress);
-        scale = sp?.scale ?? 1;
-      }
+        if (anim) {
+          pt = anim.points[anim.stepIndex] ?? getTokenPoint(board, t.seatIndex, t.tokenIndex, t.progress);
+          hopY = anim.stepIndex % 2 === 0 ? -12 : -4;
+          scale = 1.18;
+        } else if (t.progress < 0 || t.progress === board.finishProgress) {
+          pt = getTokenPoint(board, t.seatIndex, t.tokenIndex, t.progress);
+          scale = t.progress === board.finishProgress ? 0.64 : 1.06;
+        } else {
+          const sp = stackedPositions.get(t.id);
+          pt = sp ? { x: sp.x, y: sp.y } : getTokenPoint(board, t.seatIndex, t.tokenIndex, t.progress);
+          scale = sp?.scale ?? 1;
+        }
 
-      const priority =
-        (anim ? 10_000 : 0) +
-        (hoveredTokenId === t.id ? 6_000 : 0) +
-        (legalMap.has(t.id) ? 4_000 : 0) +
-        (t.progress === board.finishProgress ? -5_000 : 0);
+        const priority =
+          (anim ? 10_000 : 0) +
+          (hoveredTokenId === t.id ? 6_000 : 0) +
+          (legalMap.has(t.id) ? 4_000 : 0) +
+          (t.progress === board.finishProgress ? -5_000 : 0);
 
-      return { token: t, pt, scale, hopY, sortKey: priority + pt.y };
-    }).sort((a, b) => a.sortKey - b.sortKey);
+        return { token: t, pt, scale, hopY, sortKey: priority + pt.y };
+      })
+      .sort((a, b) => a.sortKey - b.sortKey);
   }, [game.tokens, animMap, hoveredTokenId, legalMap, board, stackedPositions]);
 
-  // Add subtle top headroom to viewBox so upright 3D pawns on the top edge never clip
-  const topPad = board.cellSize * 0.65;
-  const sidePad = board.cellSize * 0.14;
+  // Tighten viewBox closely around the board so the playable area fills maximum space!
+  const s = board.cellSize;
+  const topPad = isClassicCross ? s * 0.45 : s * 0.55;
+  const sidePad = isClassicCross ? -s * 0.15 : s * 0.08;
   const vb = {
     x: board.viewBox.x - sidePad,
     y: board.viewBox.y - topPad,
@@ -263,44 +276,53 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
     top: `${((pt.y - vb.y) / vb.height) * 100}%`,
   });
 
-  const pawnD = useMemo(() => pawnBodyPath(board.cellSize), [board.cellSize]);
-  const s = board.cellSize;
+  const pawnD = useMemo(() => pawnBodyPath(s), [s]);
+
+  // Classic 4P corner [X] notch squares matching the user's uploaded traditional cross diagram
+  const classicCornerNotches = isClassicCross
+    ? [
+        { id: 'cn-tl', x: -2 * s, y: -2 * s },
+        { id: 'cn-tr', x: 2 * s, y: -2 * s },
+        { id: 'cn-br', x: 2 * s, y: 2 * s },
+        { id: 'cn-bl', x: -2 * s, y: 2 * s },
+      ]
+    : [];
 
   return (
-    <div className="relative mx-auto aspect-square w-full max-w-[min(80vh,760px)] select-none">
+    <div className="relative mx-auto aspect-square w-full max-w-[min(78vh,840px)] select-none">
       <svg
         viewBox={`${vb.x} ${vb.y} ${vb.width} ${vb.height}`}
-        className="h-full w-full drop-shadow-[0_26px_52px_rgba(2,6,18,0.78)]"
+        className="h-full w-full drop-shadow-[0_24px_48px_rgba(2,6,18,0.72)]"
         role="img"
-        aria-label={`TEAM LUDO 6 ${game.mode === '6p' ? '6-player hexagonal' : '4-player classic'} board`}
+        aria-label={`TEAM LUDO 6 ${game.mode === '6p' ? '6-player hexagonal' : '4-player traditional cross'} board`}
       >
         <defs>
-          {/* Luxury walnut wood frame */}
+          {/* Luxury walnut wood frame (6P & traditional border accents) */}
           <linearGradient id="woodFrameGrad" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#6c3f21" />
             <stop offset="45%" stopColor="#432411" />
             <stop offset="100%" stopColor="#261308" />
           </linearGradient>
-          {/* Antique brushed gold bezel */}
           <linearGradient id="goldBezelGrad" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#fef08a" />
             <stop offset="35%" stopColor="#d97706" />
             <stop offset="70%" stopColor="#fde68a" />
             <stop offset="100%" stopColor="#92400e" />
           </linearGradient>
-          {/* Warm ivory porcelain playing field */}
           <radialGradient id="ivoryFieldGrad" cx="50%" cy="46%" r="60%">
             <stop offset="0%" stopColor="#fffef9" />
             <stop offset="75%" stopColor="#f8f1e4" />
             <stop offset="100%" stopColor="#ebe0cc" />
           </radialGradient>
-          {/* Gold medallion gradient */}
+          <linearGradient id="parchmentMatGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#fdf8ec" />
+            <stop offset="100%" stopColor="#efe2c6" />
+          </linearGradient>
           <linearGradient id="crownGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#fef9c3" />
             <stop offset="50%" stopColor="#facc15" />
             <stop offset="100%" stopColor="#b45309" />
           </linearGradient>
-          {/* Safe star gold */}
           <linearGradient id="safeStarGrad" x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stopColor="#fde047" />
             <stop offset="55%" stopColor="#f59e0b" />
@@ -312,7 +334,7 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
             return (
               <g key={`grads-${cId}`}>
                 <radialGradient id={`pawnHead-${cId}`} cx="32%" cy="28%" r="72%">
-                  <stop offset="0%" stopColor="#ffffff" stopOpacity="0.45" />
+                  <stop offset="0%" stopColor="#ffffff" stopOpacity="0.48" />
                   <stop offset="22%" stopColor={p.bright} />
                   <stop offset="68%" stopColor={p.primary} />
                   <stop offset="100%" stopColor={p.dark} />
@@ -337,304 +359,511 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
           })}
 
           <filter id="pawnShadow" x="-50%" y="-35%" width="200%" height="190%">
-            <feDropShadow dx="0" dy="3.2" stdDeviation="2.4" floodColor="#070d1a" floodOpacity="0.48" />
+            <feDropShadow dx="0" dy="3.2" stdDeviation="2.4" floodColor="#070d1a" floodOpacity="0.5" />
           </filter>
           <filter id="innerTrayShadow" x="-10%" y="-10%" width="120%" height="120%">
             <feDropShadow dx="0" dy="2" stdDeviation="2.2" floodColor="#1c1008" floodOpacity="0.28" />
           </filter>
+          <filter id="crossDrop" x="-10%" y="-10%" width="120%" height="120%">
+            <feDropShadow dx="0" dy="6" stdDeviation="7" floodColor="#020814" floodOpacity="0.55" />
+          </filter>
         </defs>
 
-        {/* Outer wooden frame with antique gold bezel */}
-        <polygon
-          points={pointsToSvgAttr(board.framePolygon)}
-          fill="url(#woodFrameGrad)"
-          stroke="url(#goldBezelGrad)"
-          strokeWidth="6.5"
-          strokeLinejoin="round"
-        />
-        {/* Recessed gold inner hairline */}
-        <polygon
-          points={pointsToSvgAttr(board.innerPolygon)}
-          fill="url(#ivoryFieldGrad)"
-          stroke="#c8a45c"
-          strokeWidth="2.8"
-          strokeLinejoin="round"
-        />
+        {isClassicCross ? (
+          /* ================= TRADITIONAL OLD-STYLE 4P CROSS BOARD ================= */
+          <g>
+            {/* Cross silhouette backing with bold vintage outer edge */}
+            <g filter="url(#crossDrop)">
+              {/* Vertical cross arm */}
+              <rect
+                x={-1.5 * s - 5}
+                y={-7.5 * s - 5}
+                width={3 * s + 10}
+                height={15 * s + 10}
+                rx={6}
+                fill="#2b180c"
+                stroke="#d6b46c"
+                strokeWidth="3"
+              />
+              {/* Horizontal cross arm */}
+              <rect
+                x={-7.5 * s - 5}
+                y={-1.5 * s - 5}
+                width={15 * s + 10}
+                height={3 * s + 10}
+                rx={6}
+                fill="#2b180c"
+                stroke="#d6b46c"
+                strokeWidth="3"
+              />
+              {/* 4 Corner [X] notch frames around center square */}
+              <rect
+                x={-2.5 * s - 4}
+                y={-2.5 * s - 4}
+                width={5 * s + 8}
+                height={5 * s + 8}
+                rx={5}
+                fill="#2b180c"
+                stroke="#d6b46c"
+                strokeWidth="3"
+              />
+            </g>
 
-        {/* Home Yards (classic rich jewel frame + velvet cream tray + 3D pedestals) */}
-        {board.yards.map((yard) => {
-          const seat = seats[yard.seatIndex];
-          const pal = COLORS[yard.color];
-          const tMeta = TEAMS[yard.teamId];
-          const isTurn = game.turnSeat === yard.seatIndex && game.phase !== 'finished';
-          const shortName = seat?.player?.displayName
-            ? seat.player.displayName.length > 9
-              ? `${seat.player.displayName.slice(0, 8)}…`
-              : seat.player.displayName
-            : `${yard.teamId}${yard.teamSlot}`;
+            {/* Open minimalist vintage home pawn trays in the 4 outer corners */}
+            {board.yards.map((yard) => {
+              const seat = seats[yard.seatIndex];
+              const pal = COLORS[yard.color];
+              const tMeta = TEAMS[yard.teamId];
+              const isTurn = game.turnSeat === yard.seatIndex && game.phase !== 'finished';
+              const shortName = seat?.player?.displayName
+                ? seat.player.displayName.length > 9
+                  ? `${seat.player.displayName.slice(0, 8)}…`
+                  : seat.player.displayName
+                : `${yard.teamId}${yard.teamSlot}`;
 
-          const innerPoly = yard.polygon.map((p) => ({
-            x: yard.center.x + (p.x - yard.center.x) * 0.78,
-            y: yard.center.y + (p.y - yard.center.y) * 0.78,
-          }));
+              const padX = yard.polygon[0].x + 10;
+              const padY = yard.polygon[0].y + 10;
+              const padW = yard.polygon[1].x - yard.polygon[0].x - 20;
+              const padH = yard.polygon[2].y - yard.polygon[0].y - 20;
 
-          return (
-            <g key={`yard-${yard.seatIndex}`}>
-              {isTurn && (
-                <polygon
-                  points={pointsToSvgAttr(yard.polygon)}
-                  fill="none"
-                  stroke="#fde047"
-                  strokeWidth="12"
-                  strokeLinejoin="round"
-                  opacity="0.72"
+              return (
+                <g key={`classic-yard-${yard.seatIndex}`}>
+                  <rect
+                    x={padX}
+                    y={padY}
+                    width={padW}
+                    height={padH}
+                    rx={26}
+                    fill={isTurn ? 'rgba(253, 224, 71, 0.14)' : 'rgba(255, 248, 232, 0.06)'}
+                    stroke={isTurn ? '#fde047' : 'rgba(214, 180, 108, 0.42)'}
+                    strokeWidth={isTurn ? 3.5 : 2}
+                    strokeDasharray={isTurn ? undefined : '8 6'}
+                  />
+                  {/* 4 circular pawn resting spots */}
+                  {yard.slots.map((slot, sIdx) => (
+                    <g key={sIdx}>
+                      <circle
+                        cx={slot.x}
+                        cy={slot.y + 1.5}
+                        r={s * 0.45}
+                        fill="rgba(0,0,0,0.22)"
+                      />
+                      <circle
+                        cx={slot.x}
+                        cy={slot.y}
+                        r={s * 0.43}
+                        fill={pal.soft}
+                        stroke={pal.primary}
+                        strokeWidth="2.8"
+                      />
+                      <circle
+                        cx={slot.x}
+                        cy={slot.y}
+                        r={s * 0.28}
+                        fill="#fffdf8"
+                        stroke={pal.primary}
+                        strokeWidth="1.2"
+                        strokeDasharray="3 2.5"
+                        opacity="0.8"
+                      />
+                    </g>
+                  ))}
+
+                  {/* Compact player nameplate pill */}
+                  <g transform={`translate(${yard.badgeAnchor.x}, ${yard.badgeAnchor.y})`}>
+                    <rect
+                      x={-60}
+                      y={-13}
+                      width={120}
+                      height={26}
+                      rx={13}
+                      fill={isTurn ? '#fef08a' : '#121d2d'}
+                      stroke={isTurn ? '#92400e' : pal.bright}
+                      strokeWidth={isTurn ? 2.4 : 2}
+                    />
+                    <text
+                      x={0}
+                      y={4.2}
+                      textAnchor="middle"
+                      fontSize="11.5"
+                      fontWeight="800"
+                      fill={isTurn ? '#451a03' : '#fff7ed'}
+                      style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}
+                    >
+                      {tMeta.symbol} {yard.teamId}{yard.teamSlot} · {shortName}
+                    </text>
+                  </g>
+                </g>
+              );
+            })}
+
+            {/* 4 Corner [X] Notch Squares (exact match to uploaded traditional board) */}
+            {classicCornerNotches.map((cn) => (
+              <g key={cn.id} transform={`translate(${cn.x}, ${cn.y})`}>
+                <rect
+                  x={-s / 2}
+                  y={-s / 2}
+                  width={s}
+                  height={s}
+                  fill="#fdf4de"
+                  stroke="#23170d"
+                  strokeWidth="2.2"
                 />
-              )}
+                <CellCrossX size={s} stroke="#23170d" strokeWidth={2} />
+              </g>
+            ))}
+
+            {/* 52 Shared Track Cells in Old-Style Traditional Ink & Parchment Grid */}
+            {board.sharedCells.map((cell) => {
+              const half = cell.size / 2;
+              const startPal =
+                cell.startSeat !== undefined ? COLORS[seats[cell.startSeat]?.color ?? 'coral'] : null;
+              const turnPal =
+                cell.turnInSeat !== undefined ? COLORS[seats[cell.turnInSeat]?.color ?? 'coral'] : null;
+
+              const fill =
+                cell.isStart && startPal
+                  ? startPal.tint
+                  : cell.isTurnIn && turnPal
+                    ? '#fef3c7'
+                    : cell.isStar
+                      ? '#fef3c7'
+                      : '#fffaf0';
+
+              return (
+                <g key={cell.id} transform={`translate(${cell.x}, ${cell.y})`}>
+                  <rect
+                    x={-half}
+                    y={-half}
+                    width={cell.size}
+                    height={cell.size}
+                    fill={fill}
+                    stroke="#23170d"
+                    strokeWidth="2.2"
+                  />
+                  {/* Exact X mark on the 4 outer middle tip squares (matches uploaded photo!) */}
+                  {cell.isTurnIn && (
+                    <g>
+                      <CellCrossX size={cell.size} stroke="#23170d" strokeWidth={2} />
+                      {turnPal && (
+                        <polygon
+                          transform={`rotate(${(cell.arrowAngle ?? 0) + 90})`}
+                          points={`0,${-cell.size * 0.25} ${cell.size * 0.19},${cell.size * 0.1} 0,0 ${-cell.size * 0.19},${cell.size * 0.1}`}
+                          fill={turnPal.primary}
+                          stroke="#23170d"
+                          strokeWidth="1"
+                        />
+                      )}
+                    </g>
+                  )}
+                  {/* Start safe house: colored X + star badge */}
+                  {cell.isStart && startPal && (
+                    <g>
+                      <CellCrossX size={cell.size} stroke={startPal.dark} strokeWidth={2.1} />
+                      <path
+                        d={classicStarPath(0, 0, cell.size * 0.25, cell.size * 0.11)}
+                        fill={startPal.primary}
+                        stroke="#23170d"
+                        strokeWidth="1"
+                      />
+                    </g>
+                  )}
+                  {/* Star safe house (+8 ahead): subtle X + gold star */}
+                  {cell.isStar && !cell.isStart && (
+                    <g>
+                      <CellCrossX size={cell.size} stroke="#92400e" strokeWidth={1.6} />
+                      <path
+                        d={classicStarPath(0, 0, cell.size * 0.27, cell.size * 0.12)}
+                        fill="url(#safeStarGrad)"
+                        stroke="#23170d"
+                        strokeWidth="1"
+                      />
+                    </g>
+                  )}
+                </g>
+              );
+            })}
+
+            {/* Private Home Columns (middle row/col leading to center; innermost cell has X like photo!) */}
+            {board.homeCells.map((lane, seatIdx) => {
+              const pal = COLORS[seats[seatIdx]?.color ?? 'coral'];
+              return lane.map((cell) => {
+                const half = cell.size / 2;
+                const isInnerX = cell.homeStep === 4;
+                return (
+                  <g key={cell.id} transform={`translate(${cell.x}, ${cell.y})`}>
+                    <rect
+                      x={-half}
+                      y={-half}
+                      width={cell.size}
+                      height={cell.size}
+                      fill={pal.soft}
+                      stroke="#23170d"
+                      strokeWidth="2.2"
+                    />
+                    <rect
+                      x={-half + 4}
+                      y={-half + 4}
+                      width={cell.size - 8}
+                      height={cell.size - 8}
+                      fill={pal.tint}
+                      opacity="0.65"
+                    />
+                    {isInnerX && <CellCrossX size={cell.size} stroke="#23170d" strokeWidth={2.1} />}
+                  </g>
+                );
+              });
+            })}
+
+            {/* Classic 3×3 Center Square with diagonal X lines (exact match to photo!) */}
+            <g>
               <polygon
-                points={pointsToSvgAttr(yard.polygon)}
-                fill={`url(#yardJewel-${yard.color})`}
-                stroke={isTurn ? '#fef08a' : '#8b5e20'}
-                strokeWidth={isTurn ? 4.5 : 2.6}
-                strokeLinejoin="round"
-              />
-              {/* Glossy top-edge sheen inside yard border */}
-              <polygon
-                points={pointsToSvgAttr(
-                  yard.polygon.map((p) => ({
-                    x: yard.center.x + (p.x - yard.center.x) * 0.94,
-                    y: yard.center.y + (p.y - yard.center.y) * 0.94,
-                  })),
-                )}
-                fill="none"
-                stroke="rgba(255,255,255,0.28)"
-                strokeWidth="2"
-                strokeLinejoin="round"
-              />
-              {/* Cream recessed tray */}
-              <polygon
-                points={pointsToSvgAttr(innerPoly)}
+                points={pointsToSvgAttr(board.centerPolygon)}
                 fill="#fffaf0"
-                stroke={pal.dark}
-                strokeWidth="2"
-                strokeLinejoin="round"
-                filter="url(#innerTrayShadow)"
+                stroke="#23170d"
+                strokeWidth="2.8"
+                strokeLinejoin="miter"
               />
-
-              {/* Sculpted circular pawn pedestal sockets */}
-              {yard.slots.map((slot, sIdx) => (
-                <g key={sIdx}>
-                  <circle
-                    cx={slot.x}
-                    cy={slot.y + 1.8}
-                    r={s * 0.45}
-                    fill={pal.tint}
-                    opacity="0.75"
-                  />
-                  <circle
-                    cx={slot.x}
-                    cy={slot.y}
-                    r={s * 0.43}
-                    fill={pal.soft}
-                    stroke={pal.primary}
-                    strokeWidth="2.4"
-                  />
-                  <circle
-                    cx={slot.x}
-                    cy={slot.y}
-                    r={s * 0.31}
-                    fill="#fffdf8"
-                    stroke={pal.primary}
-                    strokeWidth="1.2"
-                    strokeDasharray="3 2.5"
-                    opacity="0.75"
-                  />
-                </g>
-              ))}
-
-              {/* Royal nameplate pill */}
-              <g transform={`translate(${yard.badgeAnchor.x}, ${yard.badgeAnchor.y})`}>
-                <rect
-                  x={-58}
-                  y={-13}
-                  width={116}
-                  height={26}
-                  rx={13}
-                  fill={isTurn ? '#fef08a' : '#121d2d'}
-                  stroke={isTurn ? '#92400e' : '#eab308'}
-                  strokeWidth={isTurn ? 2.2 : 1.7}
-                />
-                <text
-                  x={0}
-                  y={4.2}
-                  textAnchor="middle"
-                  fontSize="11"
-                  fontWeight="800"
-                  fill={isTurn ? '#451a03' : '#fff7ed'}
-                  style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}
-                >
-                  {tMeta.symbol} {yard.teamId}{yard.teamSlot} · {shortName}
-                </text>
-              </g>
-            </g>
-          );
-        })}
-
-        {/* Shared Track Squares (warm carved ivory tiles + classic 5-point stars) */}
-        {board.sharedCells.map((cell) => {
-          const half = cell.size / 2;
-          const startPal = cell.startSeat !== undefined ? COLORS[seats[cell.startSeat]?.color ?? 'coral'] : null;
-          const turnPal = cell.turnInSeat !== undefined ? COLORS[seats[cell.turnInSeat]?.color ?? 'coral'] : null;
-          const fill =
-            cell.isStart && startPal
-              ? `url(#tileJewel-${seats[cell.startSeat!]?.color ?? 'coral'})`
-              : cell.isTurnIn && turnPal
-                ? turnPal.soft
-                : cell.isStar
-                  ? '#fef8e7'
-                  : '#fffdf7';
-          const stroke =
-            cell.isStart && startPal
-              ? startPal.dark
-              : cell.isTurnIn && turnPal
-                ? turnPal.primary
-                : cell.isStar
-                  ? '#e5b84c'
-                  : '#d7c7b0';
-
-          return (
-            <g key={cell.id} transform={`translate(${cell.x}, ${cell.y}) rotate(${cell.rotation})`}>
-              <rect
-                x={-half + 0.9}
-                y={-half + 0.9}
-                width={cell.size - 1.8}
-                height={cell.size - 1.8}
-                rx={4.5}
-                fill={fill}
-                stroke={stroke}
-                strokeWidth="1.5"
-              />
-              {/* Subtle top specular bevel for carved board feel */}
-              <rect
-                x={-half + 2.4}
-                y={-half + 2.2}
-                width={cell.size - 4.8}
-                height={cell.size - 4.8}
-                rx={3.2}
-                fill="none"
-                stroke={cell.isStart ? 'rgba(255,255,255,0.34)' : 'rgba(255,255,255,0.8)'}
-                strokeWidth="1.1"
-              />
-              {/* Start square classic white 5-point star */}
-              {cell.isStart && (
-                <path
-                  d={classicStarPath(0, 0, cell.size * 0.31, cell.size * 0.135)}
-                  fill="rgba(255,255,255,0.95)"
-                  stroke={startPal?.dark ?? '#1e293b'}
-                  strokeWidth="1"
-                />
-              )}
-              {/* Safe star square classic gold 5-point star */}
-              {cell.isStar && !cell.isStart && (
-                <g>
-                  <circle r={cell.size * 0.35} fill="none" stroke="#eab308" strokeWidth="1.3" opacity="0.45" />
-                  <path
-                    d={classicStarPath(0, 0, cell.size * 0.31, cell.size * 0.135)}
-                    fill="url(#safeStarGrad)"
-                    stroke="#92400e"
-                    strokeWidth="1.1"
-                  />
-                </g>
-              )}
-              {/* Turn-in entry chevron arrow */}
-              {cell.isTurnIn && turnPal && (
+              {board.finishTriangles.map((tri) => (
                 <polygon
-                  transform={
-                    cell.rotation === 0 && cell.arrowAngle !== undefined
-                      ? `rotate(${cell.arrowAngle + 90})`
-                      : undefined
-                  }
-                  points={`0,${-cell.size * 0.28} ${cell.size * 0.24},${cell.size * 0.14} 0,${cell.size * 0.02} ${-cell.size * 0.24},${cell.size * 0.14}`}
-                  fill={turnPal.primary}
-                  stroke={turnPal.dark}
-                  strokeWidth="1.1"
+                  key={`tri-${tri.seatIndex}`}
+                  points={pointsToSvgAttr(tri.points)}
+                  fill={COLORS[tri.color].tint}
+                  stroke="#23170d"
+                  strokeWidth="2.2"
                   strokeLinejoin="round"
                 />
-              )}
+              ))}
+              {/* Subtle center dot */}
+              <circle cx={0} cy={0} r={s * 0.16} fill="#23170d" />
+              <circle cx={0} cy={0} r={s * 0.08} fill="#fde047" />
             </g>
-          );
-        })}
-
-        {/* Private Home Columns (glossy jewel path with pearl diamond accents) */}
-        {board.homeCells.map((lane, seatIdx) => {
-          const colorKey = seats[seatIdx]?.color ?? 'coral';
-          const pal = COLORS[colorKey];
-          return lane.map((cell) => {
-            const half = cell.size / 2;
-            return (
-              <g key={cell.id} transform={`translate(${cell.x}, ${cell.y}) rotate(${cell.rotation})`}>
-                <rect
-                  x={-half + 0.9}
-                  y={-half + 0.9}
-                  width={cell.size - 1.8}
-                  height={cell.size - 1.8}
-                  rx={4.5}
-                  fill={`url(#tileJewel-${colorKey})`}
-                  stroke={pal.dark}
-                  strokeWidth="1.5"
-                />
-                <rect
-                  x={-half + 2.4}
-                  y={-half + 2.2}
-                  width={cell.size - 4.8}
-                  height={cell.size - 4.8}
-                  rx={3.2}
-                  fill="none"
-                  stroke="rgba(255,255,255,0.34)"
-                  strokeWidth="1.1"
-                />
-                <rect
-                  x={-cell.size * 0.11}
-                  y={-cell.size * 0.11}
-                  width={cell.size * 0.22}
-                  height={cell.size * 0.22}
-                  rx={1.5}
-                  transform="rotate(45)"
-                  fill="rgba(255,255,255,0.34)"
-                />
-              </g>
-            );
-          });
-        })}
-
-        {/* Jeweled Center Finish Area + 3D Royal Crown Medallion */}
-        <g>
-          <polygon
-            points={pointsToSvgAttr(board.centerPolygon)}
-            fill="#1e1b18"
-            stroke="#eab308"
-            strokeWidth="3"
-            strokeLinejoin="round"
-          />
-          {board.finishTriangles.map((tri) => (
+          </g>
+        ) : (
+          /* ================= 6-PLAYER LUXURY HEXAGONAL BOARD ================= */
+          <g>
             <polygon
-              key={`tri-${tri.seatIndex}`}
-              points={pointsToSvgAttr(tri.points)}
-              fill={`url(#tileJewel-${tri.color})`}
-              stroke="#fef08a"
-              strokeWidth="2.2"
+              points={pointsToSvgAttr(board.framePolygon)}
+              fill="url(#woodFrameGrad)"
+              stroke="url(#goldBezelGrad)"
+              strokeWidth="6.5"
               strokeLinejoin="round"
             />
-          ))}
-          <circle cx={0} cy={0} r={s * 0.52} fill="#101d2f" stroke="url(#goldBezelGrad)" strokeWidth="3.8" />
-          <circle cx={0} cy={0} r={s * 0.42} fill="#17283f" stroke="rgba(254,240,138,0.4)" strokeWidth="1.2" />
-          <path
-            d={crownPath(s * 0.34)}
-            fill="url(#crownGoldGrad)"
-            stroke="#78350f"
-            strokeWidth="1.4"
-            strokeLinejoin="round"
-          />
-        </g>
+            <polygon
+              points={pointsToSvgAttr(board.innerPolygon)}
+              fill="url(#ivoryFieldGrad)"
+              stroke="#c8a45c"
+              strokeWidth="2.8"
+              strokeLinejoin="round"
+            />
+
+            {board.yards.map((yard) => {
+              const seat = seats[yard.seatIndex];
+              const pal = COLORS[yard.color];
+              const tMeta = TEAMS[yard.teamId];
+              const isTurn = game.turnSeat === yard.seatIndex && game.phase !== 'finished';
+              const shortName = seat?.player?.displayName
+                ? seat.player.displayName.length > 9
+                  ? `${seat.player.displayName.slice(0, 8)}…`
+                  : seat.player.displayName
+                : `${yard.teamId}${yard.teamSlot}`;
+
+              const innerPoly = yard.polygon.map((p) => ({
+                x: yard.center.x + (p.x - yard.center.x) * 0.78,
+                y: yard.center.y + (p.y - yard.center.y) * 0.78,
+              }));
+
+              return (
+                <g key={`yard-${yard.seatIndex}`}>
+                  {isTurn && (
+                    <polygon
+                      points={pointsToSvgAttr(yard.polygon)}
+                      fill="none"
+                      stroke="#fde047"
+                      strokeWidth="12"
+                      strokeLinejoin="round"
+                      opacity="0.72"
+                    />
+                  )}
+                  <polygon
+                    points={pointsToSvgAttr(yard.polygon)}
+                    fill={`url(#yardJewel-${yard.color})`}
+                    stroke={isTurn ? '#fef08a' : '#8b5e20'}
+                    strokeWidth={isTurn ? 4.5 : 2.6}
+                    strokeLinejoin="round"
+                  />
+                  <polygon
+                    points={pointsToSvgAttr(innerPoly)}
+                    fill="#fffaf0"
+                    stroke={pal.dark}
+                    strokeWidth="2"
+                    strokeLinejoin="round"
+                    filter="url(#innerTrayShadow)"
+                  />
+                  {yard.slots.map((slot, sIdx) => (
+                    <g key={sIdx}>
+                      <circle cx={slot.x} cy={slot.y + 1.8} r={s * 0.45} fill={pal.tint} opacity="0.75" />
+                      <circle
+                        cx={slot.x}
+                        cy={slot.y}
+                        r={s * 0.43}
+                        fill={pal.soft}
+                        stroke={pal.primary}
+                        strokeWidth="2.4"
+                      />
+                    </g>
+                  ))}
+                  <g transform={`translate(${yard.badgeAnchor.x}, ${yard.badgeAnchor.y})`}>
+                    <rect
+                      x={-58}
+                      y={-13}
+                      width={116}
+                      height={26}
+                      rx={13}
+                      fill={isTurn ? '#fef08a' : '#121d2d'}
+                      stroke={isTurn ? '#92400e' : '#eab308'}
+                      strokeWidth={isTurn ? 2.2 : 1.7}
+                    />
+                    <text
+                      x={0}
+                      y={4.2}
+                      textAnchor="middle"
+                      fontSize="11"
+                      fontWeight="800"
+                      fill={isTurn ? '#451a03' : '#fff7ed'}
+                      style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}
+                    >
+                      {tMeta.symbol} {yard.teamId}{yard.teamSlot} · {shortName}
+                    </text>
+                  </g>
+                </g>
+              );
+            })}
+
+            {board.sharedCells.map((cell) => {
+              const half = cell.size / 2;
+              const startPal = cell.startSeat !== undefined ? COLORS[seats[cell.startSeat]?.color ?? 'coral'] : null;
+              const turnPal = cell.turnInSeat !== undefined ? COLORS[seats[cell.turnInSeat]?.color ?? 'coral'] : null;
+              const fill =
+                cell.isStart && startPal
+                  ? `url(#tileJewel-${seats[cell.startSeat!]?.color ?? 'coral'})`
+                  : cell.isTurnIn && turnPal
+                    ? turnPal.soft
+                    : cell.isStar
+                      ? '#fef8e7'
+                      : '#fffdf7';
+              const stroke =
+                cell.isStart && startPal
+                  ? startPal.dark
+                  : cell.isTurnIn && turnPal
+                    ? turnPal.primary
+                    : cell.isStar
+                      ? '#e5b84c'
+                      : '#d7c7b0';
+
+              return (
+                <g key={cell.id} transform={`translate(${cell.x}, ${cell.y}) rotate(${cell.rotation})`}>
+                  <rect
+                    x={-half + 0.9}
+                    y={-half + 0.9}
+                    width={cell.size - 1.8}
+                    height={cell.size - 1.8}
+                    rx={4.5}
+                    fill={fill}
+                    stroke={stroke}
+                    strokeWidth="1.5"
+                  />
+                  {cell.isStart && (
+                    <path
+                      d={classicStarPath(0, 0, cell.size * 0.31, cell.size * 0.135)}
+                      fill="rgba(255,255,255,0.95)"
+                      stroke={startPal?.dark ?? '#1e293b'}
+                      strokeWidth="1"
+                    />
+                  )}
+                  {cell.isStar && !cell.isStart && (
+                    <path
+                      d={classicStarPath(0, 0, cell.size * 0.31, cell.size * 0.135)}
+                      fill="url(#safeStarGrad)"
+                      stroke="#92400e"
+                      strokeWidth="1.1"
+                    />
+                  )}
+                  {cell.isTurnIn && turnPal && (
+                    <polygon
+                      transform={
+                        cell.rotation === 0 && cell.arrowAngle !== undefined
+                          ? `rotate(${cell.arrowAngle + 90})`
+                          : undefined
+                      }
+                      points={`0,${-cell.size * 0.28} ${cell.size * 0.24},${cell.size * 0.14} 0,${cell.size * 0.02} ${-cell.size * 0.24},${cell.size * 0.14}`}
+                      fill={turnPal.primary}
+                    />
+                  )}
+                </g>
+              );
+            })}
+
+            {board.homeCells.map((lane, seatIdx) => {
+              const colorKey = seats[seatIdx]?.color ?? 'coral';
+              const pal = COLORS[colorKey];
+              return lane.map((cell) => {
+                const half = cell.size / 2;
+                return (
+                  <g key={cell.id} transform={`translate(${cell.x}, ${cell.y}) rotate(${cell.rotation})`}>
+                    <rect
+                      x={-half + 0.9}
+                      y={-half + 0.9}
+                      width={cell.size - 1.8}
+                      height={cell.size - 1.8}
+                      rx={4.5}
+                      fill={`url(#tileJewel-${colorKey})`}
+                      stroke={pal.dark}
+                      strokeWidth="1.5"
+                    />
+                    <rect
+                      x={-cell.size * 0.11}
+                      y={-cell.size * 0.11}
+                      width={cell.size * 0.22}
+                      height={cell.size * 0.22}
+                      rx={1.5}
+                      transform="rotate(45)"
+                      fill="rgba(255,255,255,0.34)"
+                    />
+                  </g>
+                );
+              });
+            })}
+
+            <g>
+              <polygon
+                points={pointsToSvgAttr(board.centerPolygon)}
+                fill="#1e1b18"
+                stroke="#eab308"
+                strokeWidth="3"
+                strokeLinejoin="round"
+              />
+              {board.finishTriangles.map((tri) => (
+                <polygon
+                  key={`tri-${tri.seatIndex}`}
+                  points={pointsToSvgAttr(tri.points)}
+                  fill={`url(#tileJewel-${tri.color})`}
+                  stroke="#fef08a"
+                  strokeWidth="2.2"
+                  strokeLinejoin="round"
+                />
+              ))}
+              <circle cx={0} cy={0} r={s * 0.52} fill="#101d2f" stroke="url(#goldBezelGrad)" strokeWidth="3.8" />
+              <path
+                d={crownPath(s * 0.34)}
+                fill="url(#crownGoldGrad)"
+                stroke="#78350f"
+                strokeWidth="1.4"
+                strokeLinejoin="round"
+              />
+            </g>
+          </g>
+        )}
 
         {/* Destination Preview Marker */}
         {previewPoint && (
@@ -682,18 +911,16 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
               className={clickable ? 'cursor-pointer' : ''}
               style={{
                 transition: anim
-                  ? 'transform 0.085s ease-out'
-                  : 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)',
+                  ? 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)'
+                  : 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
               }}
               role={clickable ? 'button' : undefined}
               aria-label={clickable ? `Move pawn ${t.tokenIndex + 1}` : undefined}
             >
-              {/* Generous invisible hit area covering full pawn height */}
               {clickable && (
                 <ellipse cx={0} cy={-s * 0.34} rx={s * 0.56} ry={s * 0.72} fill="transparent" />
               )}
 
-              {/* Pulsing target ring under pawn base when clickable */}
               {clickable && (
                 <ellipse
                   cx={0}
@@ -707,17 +934,9 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
                 />
               )}
 
-              {/* Ground contact shadow */}
-              <ellipse
-                cx={0}
-                cy={s * 0.1}
-                rx={s * 0.41}
-                ry={s * 0.19}
-                fill="rgba(7, 11, 22, 0.38)"
-              />
+              <ellipse cx={0} cy={s * 0.1} rx={s * 0.41} ry={s * 0.19} fill="rgba(7, 11, 22, 0.38)" />
 
               <g className={clickable ? 'svg-pawn-bob' : undefined} filter="url(#pawnShadow)">
-                {/* Wide glossy 3D pedestal base rim */}
                 <ellipse
                   cx={0}
                   cy={s * 0.06}
@@ -727,7 +946,6 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
                   stroke={clickable ? '#fef08a' : '#ffffff'}
                   strokeWidth={clickable ? 3.2 : 2.3}
                 />
-                {/* Sculpted flared pawn body */}
                 <path
                   d={pawnD}
                   fill={`url(#pawnBody-${seat.color})`}
@@ -735,7 +953,6 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
                   strokeWidth={clickable ? 2.6 : 1.9}
                   strokeLinejoin="round"
                 />
-                {/* Glossy neck collar ring */}
                 <ellipse
                   cx={0}
                   cy={-s * 0.47}
@@ -745,7 +962,6 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
                   stroke={pal.dark}
                   strokeWidth="1.2"
                 />
-                {/* Large spherical crown head */}
                 <circle
                   cx={0}
                   cy={-s * 0.69}
@@ -754,7 +970,6 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
                   stroke={clickable ? '#fef08a' : '#ffffff'}
                   strokeWidth={clickable ? 3.2 : 2.4}
                 />
-                {/* Inner specular gloss crescent */}
                 <ellipse
                   cx={-s * 0.105}
                   cy={-s * 0.805}
@@ -763,7 +978,6 @@ export function BoardSVG({ game, seats, selfPlayerId, reactions, onTokenClick }:
                   transform={`rotate(-32 ${(-s * 0.105).toFixed(2)} ${(-s * 0.805).toFixed(2)})`}
                   fill="rgba(255,255,255,0.62)"
                 />
-                {/* Crisp badge inside pawn head */}
                 {isFinished ? (
                   <text
                     x={0}

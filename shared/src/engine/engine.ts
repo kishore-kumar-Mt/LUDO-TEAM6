@@ -5,6 +5,7 @@ import {
   GAME_TIMERS,
   MODE_CONFIGS,
   TEAMS,
+  THAYAM_CONFIG,
   TOKENS_PER_PLAYER,
 } from '../constants.js';
 import type {
@@ -27,12 +28,27 @@ export function areTeammates(mode: GameMode, seatA: number, seatB: number): bool
   return getTeamForSeat(mode, seatA) === getTeamForSeat(mode, seatB);
 }
 
-export function isValidDiceValue(diceValue: number): boolean {
-  return (DICE_CONFIG.FACES as readonly number[]).includes(diceValue);
+export function isValidDiceValue(diceValue: number, mode: GameMode = '6p'): boolean {
+  const valid: readonly number[] =
+    mode === '4p' ? THAYAM_CONFIG.VALID_TOTALS : DICE_CONFIG.FACES;
+  return valid.includes(diceValue);
 }
 
-export function canExitHome(diceValue: number): boolean {
+export function canExitHome(diceValue: number, mode: GameMode = '6p', hasEnteredBefore = false): boolean {
+  if (mode === '4p') {
+    const allowed: readonly number[] = hasEnteredBefore
+      ? THAYAM_CONFIG.SUBSEQUENT_ENTRY_VALUES
+      : THAYAM_CONFIG.FIRST_ENTRY_VALUES;
+    return allowed.includes(diceValue);
+  }
   return (DICE_CONFIG.EXIT_HOME_VALUES as readonly number[]).includes(diceValue);
+}
+
+export function isBonusRollValue(diceValue: number, mode: GameMode): boolean {
+  if (mode === '4p') {
+    return (THAYAM_CONFIG.BONUS_TURN_VALUES as readonly number[]).includes(diceValue);
+  }
+  return diceValue === 1;
 }
 
 export function isSeatFinished(state: GameState, seatIndex: number): boolean {
@@ -99,6 +115,8 @@ export function createInitialGameState(mode: GameMode, now: number): GameState {
     phase: 'rolling',
     turnSeat: 0,
     diceValue: null,
+    thayaDice: null,
+    thayaHasEntered: mode === '4p' ? Array(cfg.numSeats).fill(false) : undefined,
     rollSeq: 0,
     legalMoves: [],
     tokens,
@@ -118,36 +136,53 @@ export function createInitialGameState(mode: GameMode, now: number): GameState {
 }
 
 /**
- * Pure legal move calculator for Team Ludo (custom die: 1, 2, 3, 4, 5, 12).
- * - Exit home ONLY on 1 or 12 -> lands on progress 0 (uses entire roll).
- * - Move any on-board token by exact diceValue (1, 2, 3, 4, 5, or 12).
+ * Pure legal move calculator:
+ * - 4p (Indian Thayam):
+ *   - 2× Thayakattai dice (0..3 each, 0+0=12 -> 1,2,3,4,5,6,12).
+ *   - First coin entry requires Thayam (1); subsequent entries allow 1 or 5.
+ *   - Strict classic inner path: must capture >= 1 opponent coin before entering home column;
+ *     until then, coins continue looping along the outer shared path.
+ *   - Bonus turn on 1, 5, 6, 12 or capture.
+ * - 6p (Team Ludo 6):
+ *   - Custom 6-face die (1, 2, 3, 4, 5, 12). Exit home on 1 or 12. Bonus turn on 1 or capture.
  * - Exact roll required to reach finishProgress (56 for 4p, 82 for 6p).
- * - No blockades; passing over tokens does nothing.
- * - Landing on a non-safe shared square captures ALL opponent tokens (never teammates).
+ * - No blockades; landing on a non-safe shared square captures ALL opponent tokens (never teammates).
  */
 export function computeLegalMoves(
   state: GameState,
   seatIndex: number,
   diceValue: number,
 ): LegalMove[] {
-  if (!isValidDiceValue(diceValue)) return [];
+  if (!isValidDiceValue(diceValue, state.mode)) return [];
   const board = getBoard(state.mode);
   const ownedTokens = state.tokens.filter((t) => t.seatIndex === seatIndex);
   const moves: LegalMove[] = [];
+  const hasEnteredBefore =
+    state.thayaHasEntered?.[seatIndex] ??
+    ownedTokens.some((t) => t.progress >= 0);
+  const hasCaptured = (state.seatStats[seatIndex]?.captures ?? 0) >= 1;
+  const outerCycle = board.sharedEndProgress + 1;
 
   for (const token of ownedTokens) {
     if (token.progress === board.finishProgress) continue;
 
     let toProgress: number;
     let isExitHome = false;
+    let isOuterWrap = false;
 
     if (token.progress === -1) {
-      if (!canExitHome(diceValue)) continue;
+      if (!canExitHome(diceValue, state.mode, hasEnteredBefore)) continue;
       toProgress = 0;
       isExitHome = true;
     } else {
       toProgress = token.progress + diceValue;
-      if (toProgress > board.finishProgress) continue;
+      if (state.mode === '4p' && token.progress <= board.sharedEndProgress && !hasCaptured && toProgress > board.sharedEndProgress) {
+        // Strict classic Indian Thayam: wrap around outer shared path until at least 1 capture!
+        toProgress = toProgress % outerCycle;
+        isOuterWrap = true;
+      } else if (toProgress > board.finishProgress) {
+        continue;
+      }
     }
 
     const targetSharedIdx = getSharedIndex(board, seatIndex, toProgress);
@@ -178,6 +213,7 @@ export function computeLegalMoves(
       isCapture: capturedTokenIds.length > 0,
       capturedTokenIds,
       isSafeTarget,
+      isOuterWrap: isOuterWrap || undefined,
     });
   }
 
@@ -213,13 +249,14 @@ export function applyRoll(
   state: GameState,
   diceValue: number,
   now: number,
-  options: { isAuto?: boolean; actorName?: string } = {},
+  options: { isAuto?: boolean; actorName?: string; thayaDice?: [number, number] | null } = {},
 ): RollResult {
   if (state.phase !== 'rolling') {
     throw new Error(`Cannot roll during phase "${state.phase}".`);
   }
-  if (!Number.isInteger(diceValue) || !isValidDiceValue(diceValue)) {
-    throw new Error(`Invalid dice value: ${diceValue}. Allowed faces: ${DICE_CONFIG.FACES.join(', ')}`);
+  if (!Number.isInteger(diceValue) || !isValidDiceValue(diceValue, state.mode)) {
+    const allowed = state.mode === '4p' ? THAYAM_CONFIG.VALID_TOTALS : DICE_CONFIG.FACES;
+    throw new Error(`Invalid dice value: ${diceValue}. Allowed values: ${allowed.join(', ')}`);
   }
 
   const nextSeatStats = state.seatStats.map((s) => ({ ...s }));
@@ -229,6 +266,13 @@ export function applyRoll(
   const seq = (state.lastEvent?.seq ?? 0) + 1;
   const rollSeq = state.rollSeq + 1;
   const actor = options.actorName ?? `Seat ${state.turnSeat + 1}`;
+  const thayaDice = state.mode === '4p' ? (options.thayaDice ?? null) : null;
+  const rollLabel =
+    thayaDice !== null
+      ? diceValue === 1
+        ? `${thayaDice[0]}+${thayaDice[1]} = 1 (Thayam!)`
+        : `${thayaDice[0]}+${thayaDice[1]} = ${diceValue}`
+      : `${diceValue}`;
 
   if (legalMoves.length === 0) {
     const event: GameEvent = {
@@ -236,14 +280,16 @@ export function applyRoll(
       type: 'no_moves',
       seatIndex: state.turnSeat,
       diceValue,
+      thayaDice,
       timestamp: now,
-      message: `${actor} rolled ${diceValue} — no legal moves.`,
+      message: `${actor} rolled ${rollLabel} — no legal moves.`,
     };
     return {
       state: {
         ...state,
         phase: 'passing',
         diceValue,
+        thayaDice,
         rollSeq,
         legalMoves: [],
         autoMoveTokenId: null,
@@ -265,15 +311,17 @@ export function applyRoll(
       type: options.isAuto ? 'auto_roll' : 'roll',
       seatIndex: state.turnSeat,
       diceValue,
+      thayaDice,
       tokenId: only.tokenId,
       timestamp: now,
-      message: `${actor} rolled ${diceValue} — auto-moving only legal token.`,
+      message: `${actor} rolled ${rollLabel} — auto-moving only legal coin.`,
     };
     return {
       state: {
         ...state,
         phase: 'auto_moving',
         diceValue,
+        thayaDice,
         rollSeq,
         legalMoves,
         autoMoveTokenId: only.tokenId,
@@ -293,10 +341,11 @@ export function applyRoll(
     type: options.isAuto ? 'auto_roll' : 'roll',
     seatIndex: state.turnSeat,
     diceValue,
+    thayaDice,
     timestamp: now,
     message: options.isAuto
-      ? `Auto-rolled ${diceValue} for ${actor}.`
-      : `${actor} rolled ${diceValue}!`,
+      ? `Auto-rolled ${rollLabel} for ${actor}.`
+      : `${actor} rolled ${rollLabel}!`,
   };
 
   return {
@@ -304,6 +353,7 @@ export function applyRoll(
       ...state,
       phase: 'moving',
       diceValue,
+      thayaDice,
       rollSeq,
       legalMoves,
       autoMoveTokenId: null,
@@ -366,10 +416,19 @@ export function applyMove(
     nextSeatStats[move.seatIndex].tokensFinished += 1;
   }
 
+  const nextThayaHasEntered =
+    state.mode === '4p'
+      ? [...(state.thayaHasEntered ?? Array(MODE_CONFIGS['4p'].numSeats).fill(false))]
+      : state.thayaHasEntered;
+  if (move.isExitHome && nextThayaHasEntered) {
+    nextThayaHasEntered[move.seatIndex] = true;
+  }
+
   const tempState: GameState = {
     ...state,
     tokens: nextTokens,
     seatStats: nextSeatStats,
+    thayaHasEntered: nextThayaHasEntered,
   };
   const standings = getTeamStandings(tempState);
   const winner = standings.find((s) => s.won) ?? null;
@@ -410,9 +469,13 @@ export function applyMove(
     };
   }
 
-  // Rule: ONLY a capturing move earns EXACTLY ONE extra turn.
-  // If capturing finished the mover's 4th token, skip to next active seat.
-  const earnedExtraTurn = move.isCapture && !isSeatFinished(tempState, move.seatIndex);
+  // Bonus turn rules:
+  // - Indian Thayam (4p): capture OR rolling 1, 5, 6, 12 grants ONE extra turn.
+  // - Team Ludo 6 (6p): capture OR rolling 1 grants ONE extra turn.
+  // If the mover's 4th token just finished, skip to the next active seat.
+  const dv = state.diceValue ?? 0;
+  const isBonusRoll = isBonusRollValue(dv, state.mode);
+  const earnedExtraTurn = (move.isCapture || isBonusRoll) && !isSeatFinished(tempState, move.seatIndex);
   if (earnedExtraTurn) {
     nextSeatStats[move.seatIndex].extraTurnsEarned += 1;
   }
@@ -421,20 +484,34 @@ export function applyMove(
     ? move.seatIndex
     : getNextActiveSeat(tempState, move.seatIndex);
 
+  const bonusLabel = dv === 1 && state.mode === '4p' ? 'Thayam (1)' : `Rolled ${dv}`;
+
   let message: string;
   if (move.isCapture) {
     message =
       move.capturedTokenIds.length > 1
-        ? `${actor} captured ${move.capturedTokenIds.length} tokens! Extra turn!`
+        ? `${actor} captured ${move.capturedTokenIds.length} coins! Extra turn!`
         : `${actor} captured an opponent! Extra turn!`;
   } else if (move.isFinish) {
-    message = `${actor} finished a token!`;
+    message = earnedExtraTurn
+      ? `${actor} finished a coin with ${bonusLabel}! Extra turn!`
+      : `${actor} finished a coin!`;
   } else if (move.isExitHome) {
-    message = `${actor} brought a token onto the board!`;
+    message = earnedExtraTurn
+      ? `${actor} entered a coin with ${bonusLabel}! Extra turn!`
+      : `${actor} brought a coin onto the board!`;
+  } else if (move.isOuterWrap) {
+    message = earnedExtraTurn
+      ? `${actor} looped outer path (${bonusLabel} — capture 1 for inner path! Extra turn!)`
+      : `${actor} looped outer path — capture 1 to unlock inner path!`;
   } else if (options.isAuto) {
-    message = `Auto-moved token ${move.tokenIndex + 1} for ${actor}.`;
+    message = earnedExtraTurn
+      ? `Auto-moved coin ${move.tokenIndex + 1} for ${actor} (${bonusLabel} — extra turn!).`
+      : `Auto-moved coin ${move.tokenIndex + 1} for ${actor}.`;
   } else {
-    message = `${actor} moved ${state.diceValue} squares.`;
+    message = earnedExtraTurn
+      ? `${actor}: ${bonusLabel}! Extra turn!`
+      : `${actor} moved ${state.diceValue} squares.`;
   }
 
   const event: GameEvent = {

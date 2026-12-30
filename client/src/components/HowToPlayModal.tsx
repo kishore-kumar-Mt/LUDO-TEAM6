@@ -1,8 +1,21 @@
-import { Dices, Shield, Swords, Trophy, Users, X } from 'lucide-react';
+import { Dices, Lock, Shield, Swords, Trophy, Users, X } from 'lucide-react';
 
 interface HowToPlayModalProps {
   onClose: () => void;
 }
+
+const THAYAM_DICE_TABLE: [number, number, string][] = [
+  [0, 1, '1 – Thayam'],
+  [1, 1, '2'],
+  [0, 2, '2'],
+  [0, 3, '3'],
+  [1, 2, '3'],
+  [1, 3, '4'],
+  [2, 2, '4'],
+  [2, 3, '5'],
+  [3, 3, '6'],
+  [0, 0, '12'],
+];
 
 export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
   return (
@@ -11,11 +24,13 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
       onClick={onClose}
     >
       <div
-        className="gaming-card w-full max-w-lg rounded-3xl p-6 text-left"
+        className="gaming-card max-h-[88vh] w-full max-w-xl overflow-y-auto rounded-3xl p-6 text-left"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-display text-2xl font-bold text-white">How to Play TEAM LUDO 6</h2>
+          <h2 className="font-display text-2xl font-bold text-white">
+            Indian Thayam (4P) &amp; Team Ludo 6 (6P)
+          </h2>
           <button
             type="button"
             onClick={onClose}
@@ -27,22 +42,38 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
         </div>
 
         <div className="space-y-3 text-xs text-slate-200">
-          <div className="flex gap-3 rounded-2xl border border-white/10 bg-white/5 p-3">
-            <Dices className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
-            <div>
-              <p className="text-sm font-bold text-white">Custom 6-Face Die (1, 2, 3, 4, 5, 12)</p>
-              <p className="mt-0.5 text-slate-300">
-                Every turn rolls a server-verified die with faces <strong>1, 2, 3, 4, 5, and 12</strong> (no 6). Roll <strong>1 or 12</strong> to bring a pawn out of home onto your start square (uses the full roll). Any roll moves a pawn already on the board that exact number of steps.
+          <div className="rounded-2xl border border-amber-300/30 bg-amber-400/10 p-3">
+            <div className="flex items-center gap-2">
+              <Dices className="h-5 w-5 shrink-0 text-amber-300" />
+              <p className="text-sm font-bold text-amber-100">
+                Indian Thayam (4P Cross Board) — 2× Thayakattai Dice
               </p>
+            </div>
+            <p className="mt-1 text-slate-200">
+              Traditional Tamil Nadu board game! Roll two <strong>Thayakattai</strong> dice (0–3 each) and add them. Double zero (<strong>0 + 0</strong>) counts as <strong>12</strong>.
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-1 sm:grid-cols-5">
+              {THAYAM_DICE_TABLE.map(([d1, d2, label]) => (
+                <div
+                  key={`${d1}-${d2}`}
+                  className={`rounded-lg border px-2 py-1 text-center font-mono text-[10px] font-bold ${
+                    label.includes('Thayam') || label === '5' || label === '6' || label === '12'
+                      ? 'border-amber-300/50 bg-amber-300/15 text-amber-100'
+                      : 'border-white/10 bg-white/5 text-slate-300'
+                  }`}
+                >
+                  {d1}+{d2} = {label}
+                </div>
+              ))}
             </div>
           </div>
 
           <div className="flex gap-3 rounded-2xl border border-white/10 bg-white/5 p-3">
-            <Users className="mt-0.5 h-5 w-5 shrink-0 text-violet-300" />
+            <Users className="mt-0.5 h-5 w-5 shrink-0 text-cyan-300" />
             <div>
-              <p className="text-sm font-bold text-white">2 Teams (4P) or 3 Teams (6P)</p>
+              <p className="text-sm font-bold text-white">Coin Entry Rules (Indian Thayam)</p>
               <p className="mt-0.5 text-slate-300">
-                Every team has 2 players sitting opposite each other (4 tokens each, <strong>8 tokens per team</strong>). Turn order alternates teams. Teammates can share squares and never capture each other.
+                Your <strong>first coin</strong> can enter only on <strong>1 (Thayam)</strong>. After you’ve entered once (even if captured back home later), rolling <strong>1 or 5</strong> lets you enter coins onto the board.
               </p>
             </div>
           </div>
@@ -50,9 +81,19 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
           <div className="flex gap-3 rounded-2xl border border-white/10 bg-white/5 p-3">
             <Swords className="mt-0.5 h-5 w-5 shrink-0 text-rose-300" />
             <div>
-              <p className="text-sm font-bold text-white">Captures & Extra Turns</p>
+              <p className="text-sm font-bold text-white">Bonus Turns &amp; Capturing</p>
               <p className="mt-0.5 text-slate-300">
-                Landing on a non-safe square sends <strong>all opponent pawns</strong> there back home and grants <strong>one extra turn</strong>! Nothing else grants an extra turn (not 1, 12, or finishing). No blockades!
+                In <strong>Indian Thayam (4P)</strong>, rolling <strong>1, 5, 6, or 12</strong> OR capturing an opponent grants <strong>1 extra turn</strong>! Captured coins return Home. (In 6P Team Ludo 6: custom die 1, 2, 3, 4, 5, 12 — enter on 1 or 12, extra turn on 1 or capture.)
+              </p>
+            </div>
+          </div>
+
+          <div className="flex gap-3 rounded-2xl border border-white/10 bg-white/5 p-3">
+            <Lock className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
+            <div>
+              <p className="text-sm font-bold text-white">Strict Inner Path (Indian Thayam)</p>
+              <p className="mt-0.5 text-slate-300">
+                A player must <strong>capture at least 1 opponent coin</strong> before entering their inner Home path. Until then (🔒), coins continue looping along the outer track. Once unlocked (🔓), coins enter the inner path and need an <strong>exact roll</strong> to finish Home.
               </p>
             </div>
           </div>
@@ -60,9 +101,9 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
           <div className="flex gap-3 rounded-2xl border border-white/10 bg-white/5 p-3">
             <Shield className="mt-0.5 h-5 w-5 shrink-0 text-emerald-300" />
             <div>
-              <p className="text-sm font-bold text-white">Safe Squares & Home Column</p>
+              <p className="text-sm font-bold text-white">X Safe Places</p>
               <p className="mt-0.5 text-slate-300">
-                Each Start square and Star square (+8 ahead in 4P, +12 ahead in 6P) is safe from captures. Private home columns are owner-only. Exact roll required to finish!
+                Squares marked with an <strong>X</strong> (or star) are safe — coins standing there cannot be captured. No blockades; teammates never capture each other.
               </p>
             </div>
           </div>
@@ -70,9 +111,9 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
           <div className="flex gap-3 rounded-2xl border border-white/10 bg-white/5 p-3">
             <Trophy className="mt-0.5 h-5 w-5 shrink-0 text-yellow-300" />
             <div>
-              <p className="text-sm font-bold text-white">Winning</p>
+              <p className="text-sm font-bold text-white">Winning &amp; 20s Auto-Roll</p>
               <p className="mt-0.5 text-slate-300">
-                The first team to finish all <strong>8 pawns</strong> wins immediately! If a player fails to roll or move within <strong>20 seconds</strong>, the server rolls/moves automatically. Single legal moves also auto-play after a brief pause.
+                The first team to bring all <strong>8 coins</strong> safely Home wins immediately! If a player fails to roll or move within <strong>20 seconds</strong>, the server automatically rolls/moves.
               </p>
             </div>
           </div>

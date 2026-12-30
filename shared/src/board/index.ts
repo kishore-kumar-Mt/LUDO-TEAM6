@@ -63,6 +63,16 @@ export function getStepPoints(
     return [getTokenPoint(board, seatIndex, tokenIndex, -1)];
   }
   const pts: Point[] = [];
+  if (toProgress < fromProgress && fromProgress <= board.sharedEndProgress && toProgress <= board.sharedEndProgress) {
+    // Indian Thayam outer-path wrap: walk clockwise past sharedEndProgress back to 0..toProgress
+    for (let p = fromProgress + 1; p <= board.sharedEndProgress; p++) {
+      pts.push(getTokenPoint(board, seatIndex, tokenIndex, p));
+    }
+    for (let p = 0; p <= toProgress; p++) {
+      pts.push(getTokenPoint(board, seatIndex, tokenIndex, p));
+    }
+    return pts;
+  }
   for (let p = fromProgress + 1; p <= toProgress; p++) {
     pts.push(getTokenPoint(board, seatIndex, tokenIndex, p));
   }

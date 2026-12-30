@@ -19,6 +19,7 @@ import {
   MODE_CONFIGS,
   pickAutoPlayMove,
   type ReactionEvent,
+  resolveThayamTotal,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   type RoomPreview,
@@ -29,6 +30,7 @@ import {
   type SocketAck,
   type SocketData,
   type TeamId,
+  THAYAM_CONFIG,
 } from '@team-ludo-6/shared';
 import type { RoomRecord, RoomRepository } from '../../db/repositories/roomRepository.js';
 import { RoomActionQueue } from './actionQueue.js';
@@ -172,6 +174,8 @@ export class RoomService {
       game: room.game
         ? {
             ...room.game,
+            thayaDice: room.game.thayaDice ? [room.game.thayaDice[0], room.game.thayaDice[1]] : null,
+            thayaHasEntered: room.game.thayaHasEntered ? [...room.game.thayaHasEntered] : undefined,
             legalMoves: room.game.legalMoves.map((m) => ({ ...m, capturedTokenIds: [...m.capturedTokenIds] })),
             tokens: room.game.tokens.map((t) => ({ ...t })),
             standings: room.game.standings.map((st) => ({ ...st, seats: [...st.seats] })),
@@ -986,7 +990,9 @@ export class RoomService {
       room.stateVersion += 1;
       this.pushSystemChat(
         room,
-        `Match started! Dice faces: 1, 2, 3, 4, 5, 12 — roll 1 or 12 to leave home (auto-rolls after ${GAME_TIMERS.TURN_SECONDS}s).`,
+        room.mode === '4p'
+          ? `Indian Thayam started! Roll 2 Thayakattai dice (1–6, 12). First entry: 1 (Thayam), then 1 or 5. Bonus turn: 1, 5, 6, 12 & capture. Capture 1 opponent to unlock inner path! (Auto-rolls after ${GAME_TIMERS.TURN_SECONDS}s.)`
+          : `Match started! Dice faces: 1, 2, 3, 4, 5, 12 — roll 1 or 12 to leave home (auto-rolls after ${GAME_TIMERS.TURN_SECONDS}s).`,
       );
       this.persistNow(room);
       this.broadcastSnapshot(room);
@@ -1147,8 +1153,17 @@ export class RoomService {
     if (!room.game || room.game.phase !== 'rolling') return;
     this.clearTurnTimer(room.code);
     const actorName = room.seats[room.game.turnSeat]?.player?.displayName ?? 'Player';
-    const diceValue = DICE_CONFIG.FACES[crypto.randomInt(0, DICE_CONFIG.FACES.length)];
-    const outcome = applyRoll(room.game, diceValue, Date.now(), { isAuto, actorName });
+    let diceValue: number;
+    let thayaDice: [number, number] | null = null;
+    if (room.game.mode === '4p') {
+      const d1 = THAYAM_CONFIG.DIE_VALUES[crypto.randomInt(0, THAYAM_CONFIG.DIE_VALUES.length)];
+      const d2 = THAYAM_CONFIG.DIE_VALUES[crypto.randomInt(0, THAYAM_CONFIG.DIE_VALUES.length)];
+      thayaDice = [d1, d2];
+      diceValue = resolveThayamTotal(d1, d2);
+    } else {
+      diceValue = DICE_CONFIG.FACES[crypto.randomInt(0, DICE_CONFIG.FACES.length)];
+    }
+    const outcome = applyRoll(room.game, diceValue, Date.now(), { isAuto, actorName, thayaDice });
 
     room.game = outcome.state;
     this.syncSeatStatsFromGame(room, outcome.state);

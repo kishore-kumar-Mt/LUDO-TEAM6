@@ -84,6 +84,8 @@ export interface LegalMove {
   isCapture: boolean;
   capturedTokenIds: string[];
   isSafeTarget: boolean;
+  /** True when an Indian Thayam coin wraps along the outer track because inner path is still locked */
+  isOuterWrap?: boolean;
 }
 
 export interface GameEvent {
@@ -99,6 +101,8 @@ export interface GameEvent {
     | 'victory';
   seatIndex: number;
   diceValue?: number;
+  /** Individual 0..3 Thayakattai die values in Indian Thayam (4p) */
+  thayaDice?: [number, number] | null;
   tokenId?: string;
   fromProgress?: number;
   toProgress?: number;
@@ -125,6 +129,10 @@ export interface GameState {
   phase: GamePhase;
   turnSeat: number;
   diceValue: number | null;
+  /** Individual 0..3 Thayakattai die values in Indian Thayam (4p) */
+  thayaDice?: [number, number] | null;
+  /** Per-seat flag: has entered at least 1 coin once in Indian Thayam (unlocks 1 or 5 entry) */
+  thayaHasEntered?: boolean[];
   rollSeq: number;
   legalMoves: LegalMove[];
   tokens: TokenState[];
