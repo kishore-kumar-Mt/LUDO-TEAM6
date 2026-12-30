@@ -13,6 +13,7 @@ import {
   COLORS,
   type ChatChannel,
   type ChatMessage,
+  GAME_TIMERS,
   isSeatFinished,
   MODE_CONFIGS,
   type ReactionEvent,
@@ -101,31 +102,33 @@ export function GamePage({
     return () => window.removeEventListener('keydown', onKey);
   }, [canRoll, canMove, game.legalMoves, onRoll, onMoveToken]);
 
-  const secLeft =
-    game.turnDeadlineAt !== null ? Math.max(0, Math.ceil((game.turnDeadlineAt - nowMs) / 1000)) : null;
+  const msLeft = game.turnDeadlineAt !== null ? Math.max(0, game.turnDeadlineAt - nowMs) : null;
+  const secLeft = msLeft !== null ? Math.ceil(msLeft / 1000) : null;
+  const timerPct = msLeft !== null ? Math.min(100, Math.max(0, (msLeft / GAME_TIMERS.TURN_MS) * 100)) : 0;
 
   const unread = drawerOpen ? 0 : Math.max(0, messages.length - readCount);
 
   let statusLine = '';
-  if (canRoll) statusLine = 'Your turn! Roll the D12 (Space).';
-  else if (canMove) statusLine = `Tap a glowing token to move (${game.legalMoves.length} options).`;
-  else if (game.phase === 'auto_moving') statusLine = 'Auto-moving only legal token…';
+  if (canRoll) statusLine = `Your turn! Roll now (auto-rolls in ${secLeft ?? GAME_TIMERS.TURN_SECONDS}s).`;
+  else if (canMove) statusLine = `Tap a glowing pawn to move (${game.legalMoves.length} options).`;
+  else if (game.phase === 'auto_moving') statusLine = 'Auto-moving only legal pawn…';
   else if (game.phase === 'passing') statusLine = game.lastEvent?.message ?? 'No legal moves — passing turn…';
-  else statusLine = `${activeSeat?.player?.displayName ?? 'Player'} is playing…`;
+  else
+    statusLine = `${activeSeat?.player?.displayName ?? 'Player'} is playing${secLeft !== null ? ` · auto-roll in ${secLeft}s` : '…'}`;
 
   return (
     <div className="flex min-h-screen flex-col">
       {/* Header */}
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-violet-300/15 bg-[#0b0e23]/90 px-3 py-2 backdrop-blur-md sm:px-5">
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-amber-300/15 bg-[#081322]/90 px-3 py-2 backdrop-blur-md sm:px-5">
         <div className="flex items-center gap-2.5">
-          <span className="font-display text-lg font-bold text-white">
+          <span className="font-display text-lg font-bold text-amber-50">
             TEAM LUDO <span className="text-amber-300">6</span>
           </span>
-          <span className="rounded-lg border border-violet-300/25 bg-violet-500/15 px-2 py-0.5 font-mono text-xs font-bold text-amber-200">
+          <span className="rounded-lg border border-amber-300/30 bg-amber-500/15 px-2 py-0.5 font-mono text-xs font-bold text-amber-200">
             {room.code}
           </span>
-          <span className="hidden text-[11px] font-semibold text-indigo-200/80 sm:inline">
-            {MODE_CONFIGS[room.mode].shortLabel} · Turn #{game.turnNumber}
+          <span className="hidden text-[11px] font-semibold text-slate-300 sm:inline">
+            {MODE_CONFIGS[room.mode].shortLabel} · Turn #{game.turnNumber} · Die: 1–5, 12
           </span>
           {!connected && (
             <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-200">
@@ -186,11 +189,11 @@ export function GamePage({
         </div>
       </header>
 
-      <main className="mx-auto grid w-full max-w-[1440px] flex-1 gap-3 px-2 py-2.5 sm:px-4 lg:grid-cols-[270px_minmax(0,1fr)_290px]">
+      <main className="mx-auto grid w-full max-w-[1480px] flex-1 gap-3 px-2 py-2.5 sm:px-4 lg:grid-cols-[265px_minmax(0,1fr)_285px]">
         {/* Left: Team Standings & Player Panel */}
         <aside className="order-2 flex flex-col gap-2.5 lg:order-1">
           <div className="gaming-card rounded-2xl p-3">
-            <div className="mb-2 text-[10px] font-bold uppercase tracking-widest text-violet-200">
+            <div className="mb-2 text-[10px] font-bold uppercase tracking-widest text-amber-200/90">
               Team Progress
             </div>
             <div className="space-y-2.5">
@@ -204,7 +207,7 @@ export function GamePage({
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-white/10">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-violet-400 via-cyan-400 to-amber-300 transition-all duration-500"
+                      className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-300 to-amber-500 transition-all duration-500"
                       style={{ width: `${Math.max(4, st.progressPct)}%` }}
                     />
                   </div>
@@ -214,7 +217,7 @@ export function GamePage({
           </div>
 
           <div className="gaming-card rounded-2xl p-2.5">
-            <div className="mb-2 hidden px-1 text-[10px] font-bold uppercase tracking-widest text-violet-200 lg:block">
+            <div className="mb-2 hidden px-1 text-[10px] font-bold uppercase tracking-widest text-amber-200/90 lg:block">
               Players
             </div>
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-1">
@@ -228,54 +231,74 @@ export function GamePage({
                 return (
                   <div
                     key={seat.seatIndex}
-                    className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 transition ${
+                    className={`overflow-hidden rounded-xl border transition ${
                       isTurn
-                        ? 'border-amber-300 bg-amber-300/15 shadow-[0_0_18px_rgba(251,191,36,0.2)]'
+                        ? 'border-amber-300 bg-amber-300/15 shadow-[0_0_20px_rgba(251,191,36,0.22)]'
                         : 'border-white/10 bg-white/5'
                     }`}
                   >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <div
-                        className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm shadow"
-                        style={{ background: `linear-gradient(145deg, ${pal.bright}, ${pal.dark})` }}
-                      >
-                        {p?.avatar ?? '•'}
+                    <div className="flex items-center justify-between gap-2 px-2.5 py-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <div
+                          className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/25 text-sm shadow"
+                          style={{ background: `linear-gradient(145deg, ${pal.bright}, ${pal.dark})` }}
+                        >
+                          {p?.avatar ?? '•'}
+                          <span
+                            className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border border-[#0b1829] ${
+                              p?.isConnected ? 'bg-emerald-400' : p?.isAutoPlay ? 'bg-sky-400' : 'bg-amber-400'
+                            }`}
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1">
+                            <span className="truncate text-xs font-bold text-white">
+                              {p?.displayName ?? `${seat.teamId}${seat.teamSlot}`}
+                              {p?.playerId === selfPlayerId ? ' (You)' : ''}
+                            </span>
+                            {p?.isHost && <Crown className="h-3 w-3 shrink-0 text-amber-300" />}
+                          </div>
+                          <div className="text-[10px] text-slate-300">
+                            {seat.teamId}{seat.teamSlot} ·{' '}
+                            {finished
+                              ? 'Finished'
+                              : p?.isAutoPlay
+                                ? 'Auto-play'
+                                : `${stats?.tokensFinished ?? 0}/4 home`}
+                          </div>
+                        </div>
+                      </div>
+                      {isTurn && secLeft !== null ? (
                         <span
-                          className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border border-[#141033] ${
-                            p?.isConnected ? 'bg-emerald-400' : p?.isAutoPlay ? 'bg-sky-400' : 'bg-amber-400'
+                          className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-extrabold ${
+                            secLeft <= 5
+                              ? 'animate-pulse bg-rose-500/45 text-rose-100'
+                              : secLeft <= 10
+                                ? 'bg-amber-400/35 text-amber-100'
+                                : 'bg-emerald-500/30 text-emerald-100'
                           }`}
+                        >
+                          {secLeft}s
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-bold text-rose-200">
+                          {stats?.captures ? `⚔${stats.captures}` : ''}
+                        </span>
+                      )}
+                    </div>
+                    {isTurn && secLeft !== null && (
+                      <div className="h-1 w-full bg-black/30">
+                        <div
+                          className={`h-full transition-[width] duration-200 ease-linear ${
+                            secLeft <= 5
+                              ? 'bg-rose-400'
+                              : secLeft <= 10
+                                ? 'bg-amber-400'
+                                : 'bg-emerald-400'
+                          }`}
+                          style={{ width: `${timerPct}%` }}
                         />
                       </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1">
-                          <span className="truncate text-xs font-bold text-white">
-                            {p?.displayName ?? `${seat.teamId}${seat.teamSlot}`}
-                            {p?.playerId === selfPlayerId ? ' (You)' : ''}
-                          </span>
-                          {p?.isHost && <Crown className="h-3 w-3 shrink-0 text-amber-300" />}
-                        </div>
-                        <div className="text-[10px] text-slate-300">
-                          {seat.teamId}{seat.teamSlot} ·{' '}
-                          {finished
-                            ? 'Finished'
-                            : p?.isAutoPlay
-                              ? 'Auto-play'
-                              : `${stats?.tokensFinished ?? 0}/4 home`}
-                        </div>
-                      </div>
-                    </div>
-                    {isTurn && secLeft !== null ? (
-                      <span
-                        className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-extrabold ${
-                          secLeft <= 7 ? 'bg-rose-500/35 text-rose-100' : 'bg-amber-300/25 text-amber-100'
-                        }`}
-                      >
-                        {secLeft}s
-                      </span>
-                    ) : (
-                      <span className="text-[10px] font-bold text-rose-200">
-                        {stats?.captures ? `⚔${stats.captures}` : ''}
-                      </span>
                     )}
                   </div>
                 );
@@ -284,7 +307,7 @@ export function GamePage({
           </div>
         </aside>
 
-        {/* Center: Live Event Banner + Board + D12 Control Dock */}
+        {/* Center: Live Event Banner + Board + Die Control Dock */}
         <section className="order-1 flex flex-col items-center justify-center gap-2 lg:order-2">
           {error && (
             <div className="rounded-xl border border-rose-400/40 bg-rose-950/75 px-3 py-1.5 text-xs font-semibold text-rose-100">
@@ -301,13 +324,15 @@ export function GamePage({
                     ? 'border-rose-400/60 bg-rose-950/90 text-rose-100'
                     : game.lastEvent.type === 'finish'
                       ? 'border-emerald-400/60 bg-emerald-950/90 text-emerald-100'
-                      : 'border-violet-300/25 bg-[#181340]/90 text-indigo-50'
+                      : 'border-amber-300/30 bg-[#0d1f32]/92 text-amber-50'
                 }`}
               >
                 {game.lastEvent.message}
               </div>
             ) : (
-              <span className="text-xs text-indigo-200/80">Roll 1 or 6 on the D12 to leave home!</span>
+              <span className="text-xs font-medium text-amber-100/85">
+                Roll <strong>1</strong> or <strong>12</strong> to bring a pawn out! (Auto-rolls after 20s)
+              </span>
             )}
           </div>
 
@@ -319,50 +344,100 @@ export function GamePage({
             onTokenClick={onMoveToken}
           />
 
-          {/* D12 Dice & Controls Dock */}
-          <div className="gaming-card flex w-full max-w-[720px] flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
-            <div className="flex items-center gap-3.5">
-              <D12Die
-                value={game.diceValue}
-                rollSeq={game.rollSeq}
-                color={activeSeat?.color ?? 'coral'}
-                canRoll={canRoll}
-                size={74}
-                onRoll={onRoll}
-              />
-              <div>
-                <div className="flex items-center gap-2">
-                  <TeamBadge teamId={activeSeat?.teamId ?? 'A'} compact />
-                  <span className="text-sm font-extrabold text-white">
-                    {isMyTurn ? 'Your Turn' : `${activeSeat?.player?.displayName ?? 'Player'}’s Turn`}
-                  </span>
+          {/* Dice & Controls Dock */}
+          <div className="gaming-card w-full max-w-[760px] overflow-hidden rounded-2xl">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <div className="flex items-center gap-4">
+                <D12Die
+                  value={game.diceValue}
+                  rollSeq={game.rollSeq}
+                  color={activeSeat?.color ?? 'coral'}
+                  canRoll={canRoll}
+                  size={76}
+                  onRoll={onRoll}
+                />
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <TeamBadge teamId={activeSeat?.teamId ?? 'A'} compact />
+                    <span className="text-sm font-extrabold text-white">
+                      {isMyTurn ? 'Your Turn' : `${activeSeat?.player?.displayName ?? 'Player'}’s Turn`}
+                    </span>
+                    {secLeft !== null && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-extrabold ${
+                          secLeft <= 5
+                            ? 'animate-pulse bg-rose-500/40 text-rose-100'
+                            : 'bg-white/10 text-amber-200'
+                        }`}
+                      >
+                        {secLeft}s
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-200/85">{statusLine}</p>
+
+                  {canRoll && (
+                    <button
+                      type="button"
+                      onClick={onRoll}
+                      className="gaming-btn-gold mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-5 py-1.5 text-xs font-extrabold tracking-wide transition"
+                    >
+                      ROLL DICE <span className="opacity-70">(Space)</span>
+                    </button>
+                  )}
+
+                  {canMove && game.legalMoves.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {game.legalMoves.map((mv) => (
+                        <button
+                          key={mv.tokenId}
+                          type="button"
+                          onClick={() => onMoveToken(mv.tokenId)}
+                          className={`cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-extrabold transition hover:scale-105 ${
+                            mv.isCapture
+                              ? 'border-rose-300 bg-rose-500/30 text-rose-100'
+                              : mv.isFinish
+                                ? 'border-emerald-300 bg-emerald-500/30 text-emerald-100'
+                                : 'border-amber-300/60 bg-amber-400/20 text-amber-100'
+                          }`}
+                        >
+                          {mv.isCapture ? '⚔ ' : mv.isFinish ? '★ ' : ''}Pawn {mv.tokenIndex + 1}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <p className="mt-0.5 text-xs text-indigo-100/85">{statusLine}</p>
-                {canRoll && (
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1">
+                {REACTION_PRESETS.slice(0, 6).map((em) => (
                   <button
+                    key={em}
                     type="button"
-                    onClick={onRoll}
-                    className="gaming-btn-gold mt-1.5 cursor-pointer rounded-xl px-4 py-1 text-xs font-extrabold transition"
+                    onClick={() => onSendReaction(em)}
+                    aria-label={`React ${em}`}
+                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-white/10 bg-white/5 text-lg transition hover:scale-110 hover:bg-white/15"
                   >
-                    Roll D12
+                    {em}
                   </button>
-                )}
+                ))}
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1">
-              {REACTION_PRESETS.slice(0, 6).map((em) => (
-                <button
-                  key={em}
-                  type="button"
-                  onClick={() => onSendReaction(em)}
-                  aria-label={`React ${em}`}
-                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-white/10 bg-white/5 text-lg transition hover:scale-110 hover:bg-white/15"
-                >
-                  {em}
-                </button>
-              ))}
-            </div>
+            {secLeft !== null && (
+              <div className="h-1.5 w-full bg-black/35">
+                <div
+                  className={`h-full transition-[width] duration-200 ease-linear ${
+                    secLeft <= 5
+                      ? 'bg-gradient-to-r from-rose-500 to-rose-300'
+                      : secLeft <= 10
+                        ? 'bg-gradient-to-r from-amber-500 to-yellow-300'
+                        : 'bg-gradient-to-r from-emerald-500 to-teal-300'
+                  }`}
+                  style={{ width: `${timerPct}%` }}
+                />
+              </div>
+            )}
           </div>
         </section>
 

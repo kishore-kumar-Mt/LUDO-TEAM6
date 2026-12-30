@@ -30,9 +30,9 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
           <div className="flex gap-3 rounded-2xl border border-white/10 bg-white/5 p-3">
             <Dices className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
             <div>
-              <p className="text-sm font-bold text-white">Single 12-Sided Die (D12)</p>
+              <p className="text-sm font-bold text-white">Custom 6-Face Die (1, 2, 3, 4, 5, 12)</p>
               <p className="mt-0.5 text-slate-300">
-                Every turn rolls a server-verified D12 (1–12). Roll <strong>1 or 6</strong> to bring a token out of home onto your start square (uses the full roll). Any roll <strong>1–12</strong> moves a token already on the board that exact number of steps.
+                Every turn rolls a server-verified die with faces <strong>1, 2, 3, 4, 5, and 12</strong> (no 6). Roll <strong>1 or 12</strong> to bring a pawn out of home onto your start square (uses the full roll). Any roll moves a pawn already on the board that exact number of steps.
               </p>
             </div>
           </div>
@@ -52,7 +52,7 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
             <div>
               <p className="text-sm font-bold text-white">Captures & Extra Turns</p>
               <p className="mt-0.5 text-slate-300">
-                Landing on a non-safe square sends <strong>all opponent tokens</strong> there back home and grants <strong>one extra turn</strong>! Nothing else grants an extra turn (not 1, 6, 12, or finishing). No blockades!
+                Landing on a non-safe square sends <strong>all opponent pawns</strong> there back home and grants <strong>one extra turn</strong>! Nothing else grants an extra turn (not 1, 12, or finishing). No blockades!
               </p>
             </div>
           </div>
@@ -72,7 +72,7 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
             <div>
               <p className="text-sm font-bold text-white">Winning</p>
               <p className="mt-0.5 text-slate-300">
-                The first team to finish all <strong>8 tokens</strong> wins immediately! If a player finishes all 4 of their own tokens first, their turns are skipped. Single legal moves auto-play after a brief pause.
+                The first team to finish all <strong>8 pawns</strong> wins immediately! If a player fails to roll or move within <strong>20 seconds</strong>, the server rolls/moves automatically. Single legal moves also auto-play after a brief pause.
               </p>
             </div>
           </div>

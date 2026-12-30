@@ -90,7 +90,7 @@ export function LobbyPage({
       if (navigator.share) {
         await navigator.share({
           title: `Join TEAM LUDO 6 — Room ${room.code}`,
-          text: `Join my private D12 Team Ludo room (${room.code})!`,
+          text: `Join my private Team Ludo room (${room.code})!`,
           url: inviteUrl,
         });
       } else {

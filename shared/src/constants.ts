@@ -1,9 +1,9 @@
 import type { ColorId, GameMode, PlayerMatchStats, TeamId } from './types.js';
 
 export const GAME_TIMERS = {
-  /** Server-enforced 30s timer for each roll and each move */
-  TURN_SECONDS: 30,
-  TURN_MS: 30_000,
+  /** Server-enforced 20s timer for each roll and each move (auto-rolls/auto-moves on timeout) */
+  TURN_SECONDS: 20,
+  TURN_MS: 20_000,
   /** Delay before auto-applying a single legal move */
   AUTO_MOVE_DELAY_MS: 700,
   /** Delay when a roll yields 0 legal moves before passing the turn */
@@ -19,7 +19,10 @@ export const GAME_TIMERS = {
 export const DICE_CONFIG = {
   MIN: 1,
   MAX: 12,
-  EXIT_HOME_VALUES: [1, 6] as const,
+  /** Custom 6-face die: 1, 2, 3, 4, 5, and 12 (no 6, 7–11) */
+  FACES: [1, 2, 3, 4, 5, 12] as const,
+  /** Exit home on 1 or 12 */
+  EXIT_HOME_VALUES: [1, 12] as const,
 } as const;
 
 export const TOKENS_PER_PLAYER = 4;
@@ -95,69 +98,69 @@ export interface ColorPalette {
 export const COLORS: Record<ColorId, ColorPalette> = {
   coral: {
     id: 'coral',
-    name: 'Coral Red',
-    primary: '#f0434e',
-    bright: '#ff6b74',
-    dark: '#be1f2c',
+    name: 'Ruby Red',
+    primary: '#e52b38',
+    bright: '#ff5d67',
+    dark: '#9b111e',
     soft: '#ffe4e6',
     tint: '#fecdd3',
     textOnPrimary: '#ffffff',
-    glow: 'rgba(240, 67, 78, 0.5)',
+    glow: 'rgba(229, 43, 56, 0.55)',
   },
   emerald: {
     id: 'emerald',
     name: 'Emerald',
-    primary: '#16a34a',
-    bright: '#34d399',
-    dark: '#166534',
+    primary: '#169c46',
+    bright: '#34d36a',
+    dark: '#0f5c2b',
     soft: '#dcfce7',
     tint: '#bbf7d0',
     textOnPrimary: '#ffffff',
-    glow: 'rgba(22, 163, 74, 0.5)',
+    glow: 'rgba(22, 156, 70, 0.55)',
   },
   sun: {
     id: 'sun',
-    name: 'Sunny Gold',
-    primary: '#f59e0b',
-    bright: '#fbbf24',
-    dark: '#b45309',
-    soft: '#fef3c7',
-    tint: '#fde68a',
+    name: 'Royal Gold',
+    primary: '#eab308',
+    bright: '#fde047',
+    dark: '#a16207',
+    soft: '#fef9c3',
+    tint: '#fef08a',
     textOnPrimary: '#2f1a00',
-    glow: 'rgba(245, 158, 11, 0.5)',
+    glow: 'rgba(234, 179, 8, 0.55)',
   },
   sky: {
     id: 'sky',
-    name: 'Electric Blue',
-    primary: '#2563eb',
-    bright: '#60a5fa',
-    dark: '#1d4ed8',
+    name: 'Sapphire',
+    primary: '#1d6ce5',
+    bright: '#54a0ff',
+    dark: '#104096',
     soft: '#dbeafe',
     tint: '#bfdbfe',
     textOnPrimary: '#ffffff',
-    glow: 'rgba(37, 99, 235, 0.5)',
+    glow: 'rgba(29, 108, 229, 0.55)',
   },
   violet: {
     id: 'violet',
-    name: 'Royal Violet',
-    primary: '#8b5cf6',
-    bright: '#a78bfa',
-    dark: '#6d28d9',
+    name: 'Amethyst',
+    primary: '#8247e5',
+    bright: '#b084f5',
+    dark: '#521cb0',
     soft: '#ede9fe',
     tint: '#ddd6fe',
     textOnPrimary: '#ffffff',
-    glow: 'rgba(139, 92, 246, 0.5)',
+    glow: 'rgba(130, 71, 229, 0.55)',
   },
   teal: {
     id: 'teal',
-    name: 'Lagoon Teal',
-    primary: '#0d9488',
-    bright: '#2dd4bf',
-    dark: '#115e59',
+    name: 'Teal',
+    primary: '#0c9a92',
+    bright: '#2dd4c8',
+    dark: '#075e5a',
     soft: '#ccfbf1',
     tint: '#99f6e4',
     textOnPrimary: '#ffffff',
-    glow: 'rgba(13, 148, 136, 0.5)',
+    glow: 'rgba(12, 154, 146, 0.55)',
   },
 };
 

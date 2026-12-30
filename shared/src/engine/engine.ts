@@ -27,6 +27,10 @@ export function areTeammates(mode: GameMode, seatA: number, seatB: number): bool
   return getTeamForSeat(mode, seatA) === getTeamForSeat(mode, seatB);
 }
 
+export function isValidDiceValue(diceValue: number): boolean {
+  return (DICE_CONFIG.FACES as readonly number[]).includes(diceValue);
+}
+
 export function canExitHome(diceValue: number): boolean {
   return (DICE_CONFIG.EXIT_HOME_VALUES as readonly number[]).includes(diceValue);
 }
@@ -114,9 +118,9 @@ export function createInitialGameState(mode: GameMode, now: number): GameState {
 }
 
 /**
- * Pure legal move calculator for D12 Team Ludo.
- * - Exit home ONLY on 1 or 6 -> lands on progress 0 (uses entire roll).
- * - Move any on-board token by exact diceValue (1..12).
+ * Pure legal move calculator for Team Ludo (custom die: 1, 2, 3, 4, 5, 12).
+ * - Exit home ONLY on 1 or 12 -> lands on progress 0 (uses entire roll).
+ * - Move any on-board token by exact diceValue (1, 2, 3, 4, 5, or 12).
  * - Exact roll required to reach finishProgress (56 for 4p, 82 for 6p).
  * - No blockades; passing over tokens does nothing.
  * - Landing on a non-safe shared square captures ALL opponent tokens (never teammates).
@@ -126,7 +130,7 @@ export function computeLegalMoves(
   seatIndex: number,
   diceValue: number,
 ): LegalMove[] {
-  if (diceValue < DICE_CONFIG.MIN || diceValue > DICE_CONFIG.MAX) return [];
+  if (!isValidDiceValue(diceValue)) return [];
   const board = getBoard(state.mode);
   const ownedTokens = state.tokens.filter((t) => t.seatIndex === seatIndex);
   const moves: LegalMove[] = [];
@@ -214,8 +218,8 @@ export function applyRoll(
   if (state.phase !== 'rolling') {
     throw new Error(`Cannot roll during phase "${state.phase}".`);
   }
-  if (!Number.isInteger(diceValue) || diceValue < DICE_CONFIG.MIN || diceValue > DICE_CONFIG.MAX) {
-    throw new Error(`Invalid D12 dice value: ${diceValue}`);
+  if (!Number.isInteger(diceValue) || !isValidDiceValue(diceValue)) {
+    throw new Error(`Invalid dice value: ${diceValue}. Allowed faces: ${DICE_CONFIG.FACES.join(', ')}`);
   }
 
   const nextSeatStats = state.seatStats.map((s) => ({ ...s }));

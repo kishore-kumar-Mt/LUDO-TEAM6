@@ -37,7 +37,7 @@ export function HomePage() {
           TEAM LUDO <span className="text-amber-300">6</span>
         </h1>
         <p className="mx-auto mt-2.5 max-w-md text-sm text-indigo-100/80 sm:text-base">
-          Real-time multiplayer <strong>D12 Team Ludo</strong> with friends in private rooms. No account or login required!
+          Real-time multiplayer <strong>Team Ludo</strong> with custom <strong>1–5, 12</strong> dice in private rooms. No account or login required!
         </p>
 
         {/* Guest Profile Card */}

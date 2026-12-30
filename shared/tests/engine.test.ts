@@ -6,6 +6,8 @@ import {
   areTeammates,
   computeLegalMoves,
   createInitialGameState,
+  DICE_CONFIG,
+  GAME_TIMERS,
   getBoard,
   getNextActiveSeat,
   getSharedIndex,
@@ -101,21 +103,33 @@ describe('Board coordinates & invariants', () => {
   });
 });
 
-describe('D12 Team Ludo rules engine', () => {
-  it('allows leaving home ONLY on 1 or 6 and uses the whole roll', () => {
+describe('Custom 6-face (1, 2, 3, 4, 5, 12) Team Ludo rules engine', () => {
+  it('uses only faces 1, 2, 3, 4, 5, 12 and 20s auto-roll timer', () => {
+    expect([...DICE_CONFIG.FACES]).toEqual([1, 2, 3, 4, 5, 12]);
+    expect(GAME_TIMERS.TURN_SECONDS).toBe(20);
+    expect(GAME_TIMERS.TURN_MS).toBe(20_000);
+
     const state = createInitialGameState('4p', 1000);
-    for (const roll of [2, 3, 4, 5, 7, 8, 9, 10, 11, 12]) {
+    for (const invalid of [0, 6, 7, 8, 9, 10, 11, 13]) {
+      expect(computeLegalMoves(state, 0, invalid)).toHaveLength(0);
+      expect(() => applyRoll(state, invalid, 1100)).toThrow();
+    }
+  });
+
+  it('allows leaving home ONLY on 1 or 12 and uses the whole roll', () => {
+    const state = createInitialGameState('4p', 1000);
+    for (const roll of [2, 3, 4, 5]) {
       expect(computeLegalMoves(state, 0, roll)).toHaveLength(0);
     }
-    for (const roll of [1, 6]) {
+    for (const roll of [1, 12]) {
       const moves = computeLegalMoves(state, 0, roll);
       expect(moves).toHaveLength(4);
       expect(moves.every((m) => m.isExitHome && m.toProgress === 0)).toBe(true);
     }
   });
 
-  it('never grants extra turns on 1, 6, 12, or finishing a token', () => {
-    for (const roll of [1, 6, 12]) {
+  it('never grants extra turns on 1, 12, or finishing a token', () => {
+    for (const roll of [1, 12]) {
       const state = createInitialGameState('4p', 1000);
       state.tokens[0].progress = 2;
       state.tokens[1].progress = 4;
@@ -139,22 +153,22 @@ describe('D12 Team Ludo rules engine', () => {
 
   it('auto-moves single legal move and passes when 0 legal moves', () => {
     const s = createInitialGameState('4p', 1000);
-    // 0 legal moves on 9 when all in yard
-    const rPass = applyRoll(s, 9, 1100);
+    // 0 legal moves on 4 when all in yard
+    const rPass = applyRoll(s, 4, 1100);
     expect(rPass.needsPassDelay).toBe(true);
     expect(rPass.state.phase).toBe('passing');
     const afterPass = advanceTurnAfterPass(rPass.state, 2200);
     expect(afterPass.phase).toBe('rolling');
     expect(afterPass.turnSeat).toBe(1);
 
-    // Exactly 1 token out -> rolling 10 gives exactly 1 legal move (auto_moving)
+    // Exactly 1 token out -> rolling 5 gives exactly 1 legal move (auto_moving)
     s.tokens[0].progress = 5;
-    const rAuto = applyRoll(s, 10, 1100);
+    const rAuto = applyRoll(s, 5, 1100);
     expect(rAuto.needsAutoMove).toBe(true);
     expect(rAuto.autoMoveTokenId).toBe('s0-t0');
     expect(rAuto.state.phase).toBe('auto_moving');
     const moved = applyMove(rAuto.state, rAuto.autoMoveTokenId!, 1800);
-    expect(moved.state.tokens[0].progress).toBe(15);
+    expect(moved.state.tokens[0].progress).toBe(10);
     expect(moved.state.turnSeat).toBe(1);
   });
 
@@ -220,21 +234,25 @@ describe('D12 Team Ludo rules engine', () => {
     s.tokens.find((t) => t.id === 's0-t0')!.progress = 5;
     s.tokens.find((t) => t.id === 's1-t0')!.progress = oppProgAtStar;
     s.tokens.find((t) => t.id === 's1-t1')!.progress = oppProgAtStar;
-    const movesStar = computeLegalMoves(s, 0, 7);
-    expect(movesStar[0].isCapture).toBe(false);
-    expect(movesStar[0].isSafeTarget).toBe(true);
+    const movesStar = computeLegalMoves(s, 0, 12);
+    expect(movesStar).toHaveLength(4); // 1 moving s0-t0 to +17 (non-safe) + 3 exiting home
+    s.tokens.find((t) => t.id === 's0-t0')!.progress = 0;
+    const movesStarHit = computeLegalMoves(s, 0, 12).find((m) => m.tokenId === 's0-t0')!;
+    expect(movesStarHit.isCapture).toBe(false);
+    expect(movesStarHit.isSafeTarget).toBe(true);
 
     // No blockades: passing over 2 opponents on non-safe cell is legal and does nothing
     const midShared = getSharedIndex(b, 0, 8)!;
     expect(b.safeSharedIndices.has(midShared)).toBe(false);
     const oppProgAtMid = (midShared - b.startIndices[1] + 78) % 78;
+    s.tokens.find((t) => t.id === 's0-t0')!.progress = 5;
     s.tokens.find((t) => t.id === 's1-t2')!.progress = oppProgAtMid;
     s.tokens.find((t) => t.id === 's1-t3')!.progress = oppProgAtMid;
-    // Rolling 6 allows BOTH s0-t0 to jump over the 2 opponents (no blockades!) AND tokens in home to exit
-    const movesSix = computeLegalMoves(s, 0, 6);
-    expect(movesSix).toHaveLength(4);
-    const passMove = movesSix.find((m) => m.tokenId === 's0-t0')!;
-    expect(passMove.toProgress).toBe(11);
+    // Rolling 12 allows BOTH s0-t0 to jump over the 2 opponents (no blockades!) AND tokens in home to exit
+    const movesTwelve = computeLegalMoves(s, 0, 12);
+    expect(movesTwelve).toHaveLength(4);
+    const passMove = movesTwelve.find((m) => m.tokenId === 's0-t0')!;
+    expect(passMove.toProgress).toBe(17);
     expect(passMove.isCapture).toBe(false);
 
     // No friendly fire: teammate on seat 3 (Team A) cannot be captured by seat 0 (Team A)
@@ -274,16 +292,16 @@ describe('D12 Team Ludo rules engine', () => {
     for (const mode of ['4p', '6p'] as const) {
       let state = createInitialGameState(mode, 0);
       let seed = mode === '4p' ? 123 : 9876;
-      const d12 = () => {
+      const rollDie = () => {
         seed = (seed * 1664525 + 1013904223) >>> 0;
-        return (seed % 12) + 1;
+        return DICE_CONFIG.FACES[seed % DICE_CONFIG.FACES.length];
       };
 
       let guard = 0;
       while (state.phase !== 'finished' && guard < 10_000) {
         guard++;
         if (state.phase === 'rolling') {
-          state = applyRoll(state, d12(), guard * 10).state;
+          state = applyRoll(state, rollDie(), guard * 10).state;
         } else if (state.phase === 'moving' || state.phase === 'auto_moving') {
           const mv = pickAutoPlayMove(state);
           state = applyMove(state, mv.tokenId, guard * 10 + 5).state;

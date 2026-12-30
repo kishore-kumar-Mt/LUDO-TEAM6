@@ -984,7 +984,10 @@ export class RoomService {
       room.game = createInitialGameState(room.mode, Date.now());
       this.recordAction(cleanCode, actionId);
       room.stateVersion += 1;
-      this.pushSystemChat(room, `Match started! D12 dice active — roll 1 or 6 to leave home.`);
+      this.pushSystemChat(
+        room,
+        `Match started! Dice faces: 1, 2, 3, 4, 5, 12 — roll 1 or 12 to leave home (auto-rolls after ${GAME_TIMERS.TURN_SECONDS}s).`,
+      );
       this.persistNow(room);
       this.broadcastSnapshot(room);
       this.scheduleTurnAutomation(room);
@@ -1129,7 +1132,7 @@ export class RoomService {
         return err('NOT_YOUR_TURN', 'It is not your turn to move.', room.stateVersion);
       }
       if (room.game.phase !== 'moving') {
-        return err('INVALID_PHASE', 'Roll the D12 first.', room.stateVersion);
+        return err('INVALID_PHASE', 'Roll the dice first.', room.stateVersion);
       }
       if (!room.game.legalMoves.some((m) => m.tokenId === tokenId)) {
         return err('ILLEGAL_MOVE', 'That token cannot legally move with this roll.', room.stateVersion);
@@ -1144,7 +1147,7 @@ export class RoomService {
     if (!room.game || room.game.phase !== 'rolling') return;
     this.clearTurnTimer(room.code);
     const actorName = room.seats[room.game.turnSeat]?.player?.displayName ?? 'Player';
-    const diceValue = crypto.randomInt(DICE_CONFIG.MIN, DICE_CONFIG.MAX + 1);
+    const diceValue = DICE_CONFIG.FACES[crypto.randomInt(0, DICE_CONFIG.FACES.length)];
     const outcome = applyRoll(room.game, diceValue, Date.now(), { isAuto, actorName });
 
     room.game = outcome.state;
